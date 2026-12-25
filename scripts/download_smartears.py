@@ -16,6 +16,7 @@ import concurrent.futures as cf
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -107,11 +108,13 @@ def main() -> int:
             continue
         label, label_id = FOLDER_TO_LABEL[folder]
         name = f["filename"]
-        # filename pattern: rpi0001-20240101090100.wav
-        stem = Path(name).stem
-        parts = stem.split("-")
-        node = parts[0] if len(parts) == 2 else "unknown"
-        stamp = parts[1] if len(parts) == 2 else "unknown"
+        # filename patterns: rpi0001-20240101090100.wav or rpi0101-20240102114100-10.wav
+        mo = re.match(r"^(rpi\d+)-(\d{14})(?:-(\d+))?\.wav$", name)
+        if mo is None:
+            print(f"warning: unparsed filename {name}", file=sys.stderr)
+            node, stamp, seg = "unknown", "unknown", -1
+        else:
+            node, stamp, seg = mo.group(1), mo.group(2), int(mo.group(3) or 0)
         manifest.append(
             {
                 "filename": name,
@@ -122,12 +125,13 @@ def main() -> int:
                 "node": node,
                 "date": stamp[:8],
                 "datetime": stamp,
+                "segment": seg,
                 "size": (f.get("content_details") or {}).get("size"),
                 "sha256": (f.get("content_details") or {}).get("sha256_hash"),
             }
         )
     manifest.sort(key=lambda x: x["filename"])
-    (root / "manifest.json").write_text(json.dumps(manifest, indent=1))
+    (root / "manifest_v2.json").write_text(json.dumps(manifest, indent=1))
     print(f"manifest: {len(manifest)} files; labels={ {k: sum(1 for m in manifest if m['label']==k) for k in ('healthy','sick','none')} }")
 
     # Resume: skip existing complete files before spawning workers.

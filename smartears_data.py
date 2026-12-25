@@ -106,9 +106,12 @@ def _extract_chunk(args: tuple[list[str], int, int, str]) -> tuple[int, np.ndarr
     return start, np.array([len(paths)])
 
 
+MANIFEST_NAME = os.environ.get("SMARTEARS_MANIFEST", "manifest_v2.json")
+
+
 def load_manifest(root: Path | None = None) -> list[dict]:
     root = root or default_root()
-    manifest = json.loads((root / "manifest.json").read_text())
+    manifest = json.loads((root / MANIFEST_NAME).read_text())
     missing = [m["filename"] for m in manifest if not (root / "wav" / m["filename"]).exists()]
     if missing:
         raise FileNotFoundError(f"{len(missing)} WAV files missing under {root/'wav'} (first: {missing[:3]}). Run scripts/download_smartears.py")
