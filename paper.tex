@@ -39,9 +39,11 @@ calibration cannot recover sick recall once ranking degrades (0.070 recall at
 frozen embedding transfers with held-out-week AUC 0.864. The int8 TFLite artifact
 matches the PyTorch QAT model on the node-disjoint test set (0.678 macro-F1,
 0.768 sick recall) and runs in 3.24~ms per 5-second window on a Raspberry Pi 5
-(ARM64, XNNPACK) with exact numerical parity to a desktop interpreter. We release
-the split manifests, calibration curves and export pipeline; on-device
-ESP32-S3-Sense energy measurement remains future work.
+(ARM64, XNNPACK) with exact numerical parity to a desktop interpreter, and in
+1.55~s per 5-second window on an ESP32-S3-Sense (8~MB PSRAM, ESP-NN int8
+kernels, 1.21~MB tensor arena, 3/3 sample parity). We release the split
+manifests, calibration curves, export pipeline and MCU firmware; on-device
+energy measurement remains future work.
 \end{abstract}
 
 \section{Introduction}
@@ -73,7 +75,7 @@ with a corrected 90-node filename parser and three split regimes; (2) a compact
 QAT int8 model with measured node- and date-disjoint accuracy, sick recall,
 calibration and selective-prediction curves; (3) a verified int8 TFLite export
 (92.8~KB) with ARM64 latency/RAM measurements on Raspberry Pi 5 and explicit
-identification of remaining ESP32-S3 hardware validation.
+on-device ESP32-S3-Sense latency/footprint validation.
 
 \section{Related work}
 Public poultry audio datasets are few. PVSDEDD (Data in Brief 2023; 346 WAV,
@@ -308,9 +310,22 @@ macro-F1, 0.7682 Sick recall and 137.0 false alarms/hour, matching the PyTorch
 QAT model (0.6727 / 0.7715 / 149.0). Table~\ref{tab:deploy} reports runtime
 measurements. On a 300-clip subset the Raspberry Pi 5 interpreter produced
 bit-identical predictions to the desktop TFLite interpreter (macro-F1 0.7286),
-at 3.24~ms mean / 3.25~ms p95 per five-second window. ESP32-S3-Sense on-device
-latency and energy have not yet been measured because no board was attached
-during these runs; we report no estimated MCU numbers.
+at 3.24~ms mean / 3.25~ms p95 per five-second window.
+
+On an ESP32-S3-Sense (240~MHz, 8~MB flash, 8~MB PSRAM, USB-Serial/JTAG) we
+compiled the same int8 TFLite artifact with TFLite Micro and Espressif's
+ESP-NN assembly kernels (PlatformIO \texttt{espressif32} 9.0.0, \texttt{ESP\_TF}
+2.1.2, \texttt{qio\_opi} PSRAM). The firmware occupies 517,677~B of the
+3,342,336~B application flash partition (15.5\%) and 23,308~B static internal
+DRAM (7.1\% of 327,680~B); TFLite Micro requests a 1,210,152~B tensor arena,
+which is allocated in PSRAM because the first convolution alone produces a
+961,536~B int8 activation map. On three real node-disjoint test windows the
+predictions matched desktop TFLite (3/3, max logit difference 0.2373), with
+mean/p95 inference latency of 1,545.4/1,545.5~ms per 5-second window -- about
+3.2 non-overlapping windows per second, sufficient for continuous screening but
+showing that PSRAM-backed activations dominate MCU latency. Current/energy
+measurement with an external power meter was not available and is not
+estimated.
 
 \begin{table}[t]
 \centering
@@ -324,7 +339,7 @@ Platform & Size / footprint & Latency per window \\
 TFLite artifact (int8) & 95,016 B (92.8 KB) & -- \\
 Desktop x86\_64 & RSS 200.8 MB & 1.43 / 2.04 ms \\
 Raspberry Pi 5 (ARM64) & RSS 200.8 MB & 3.24 / 3.25 ms \\
-ESP32-S3-Sense & pending & pending \\
+ESP32-S3-Sense & 518 KB flash, 23 KB DRAM, 1.21 MB arena & 1545 / 1545 ms \\
 \bottomrule
 \end{tabular}
 \normalsize
@@ -385,7 +400,8 @@ identity. Dataset B has 52 young chickens in three group cages, not battery-cage
 layers; its transfer result is directional and uses a stress-state label rather
 than respiratory disease. Public data contain no battery-cage laying-hen
 respiratory audio, so deployment on battery-cage layer houses requires a field
-pilot and on-device ESP32-S3-Sense energy measurement.
+pilot and on-device ESP32-S3-Sense current/energy measurement with an external
+power meter.
 
 \section{Conclusion}
 We presented a reproducible, leakage-safe evaluation of a 92.8-KB int8-QAT
@@ -394,11 +410,12 @@ overstate macro-F1 by $0.131\pm0.022$ (node-disjoint) and $0.246\pm0.031$
 (date-disjoint), and understate false alarms per hour by factors of 2.4 and 1.9.
 QAT preserves ranking and raises Sick recall relative to a float model of the
 same width at 4$\times$ smaller int8 footprint; the exported TFLite artifact runs
-in 3.24~ms per window on Raspberry Pi 5 with exact parity to desktop TFLite, and
-its frozen embedding transfers directionally to an independent laying-hen stress
-dataset. These results give a deployment-grade baseline for acoustic poultry
-screening and show that split hygiene, drift monitoring and alarm calibration,
-not model size alone, govern real-world reliability.
+in 3.24~ms per window on Raspberry Pi 5 with exact parity to desktop TFLite,
+in 1.55~s per 5-second window on ESP32-S3-Sense using a PSRAM-backed 1.21~MB
+tensor arena, and its frozen embedding transfers directionally to an independent
+laying-hen stress dataset. These results give a deployment-grade baseline for
+acoustic poultry screening and show that split hygiene, drift monitoring and
+alarm calibration, not model size alone, govern real-world reliability.
 
 \section*{Acknowledgments}
 Experiments in this work were run and tracked with OpenResearch~\cite{openresearch}.
