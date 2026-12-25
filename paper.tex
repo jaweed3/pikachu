@@ -80,23 +80,29 @@ on-device ESP32-S3-Sense latency/footprint validation.
 \section{Related work}
 Public poultry audio datasets are few. PVSDEDD (Data in Brief 2023; 346 WAV,
 100 day-old chicks, 65 days) has no public bird/date/session metadata
-\cite{adebayo2023}; the Zenodo laying-hen stress dataset (52 Super Nick birds,
-42~h, three group cages) has treatment/week/day/bird metadata but no published
-TinyML evaluation \cite{neethirajan2023}; SmartEars (6,000 five-second clips,
-Healthy/Sick/None, three Hebei farms, 85--90 acquisition nodes) is the largest
-real-farm release with node and timestamp proxies \cite{huang2025}. No public
-battery-cage laying-hen respiratory audio dataset was found; vision datasets
-such as BClayinghens do not address acoustics.
+\cite{adebayo2023,adebayo2023data}; the Zenodo laying-hen stress dataset (52 Super
+Nick birds, 42~h, three group cages) has treatment/week/day/bird metadata but no
+published TinyML evaluation \cite{neethirajan2023,neethirajan2023zenodo};
+SmartEars (6,000 five-second clips, Healthy/Sick/None, three Hebei farms, 90
+acquisition nodes) is the largest real-farm release with node and timestamp
+proxies \cite{huang2025,huang2025data}. No public battery-cage laying-hen
+respiratory audio dataset was found; vision datasets such as BClayinghens do not
+address acoustics.
 
+Poultry audio classification has been studied with Burn-Layer CNNs
+\cite{bigdata2024}, magnitude/phase feature fusion \cite{tase2025}, YOLO+LSTM
+health diagnosis \cite{icasi2024}, and random-forest/SVM vocal-pattern screening
+that explicitly acknowledges same-recording leakage \cite{atech2026}; server-side
+transformers and multi-domain heat-stress classifiers reach 93.56\% on SmartEars
+and high accuracy on layer vocalizations \cite{bandelet2026,heatstress2026}.
 Edge and TinyML poultry audio work includes the ESP32-S3 Edge Impulse prototype
 above \cite{itegam2026}, a Syntiant NDP101 board with QAT/pruning and 47--91~ms
 latency carrying an Expression of Concern \cite{plos2025}, lightweight
 non-MCU models for caged-layer panic stress (Light-TDNN) and chicken sound
-recognition with distillation (CSLTSM-Net) \cite{lighttdnn2026,csltsm2026}, and
-large server-side models such as Bandelet--AST--BiGRU (93.56\% on SmartEars)
-\cite{bandelet2026}. Reviews consistently flag dataset standardisation,
-inconsistent validation protocols and cost-effective edge deployment as open
-problems \cite{sensors2025,front2026}.
+recognition with distillation (CSLTSM-Net) \cite{lighttdnn2026,csltsm2025}, and
+veterinary-assisted multi-class acoustic frameworks \cite{sensors2025b}. Reviews
+consistently flag dataset standardisation, inconsistent validation protocols and
+cost-effective edge deployment as open problems \cite{sensors2025,front2026}.
 
 \section{Data and evaluation protocol}
 \subsection{SmartEars and filename parser audit}
@@ -314,8 +320,8 @@ at 3.24~ms mean / 3.25~ms p95 per five-second window.
 
 On an ESP32-S3-Sense (240~MHz, 8~MB flash, 8~MB PSRAM, USB-Serial/JTAG) we
 compiled the same int8 TFLite artifact with TFLite Micro and Espressif's
-ESP-NN assembly kernels (PlatformIO \texttt{espressif32} 9.0.0, \texttt{ESP\_TF}
-2.1.2, \texttt{qio\_opi} PSRAM). The firmware occupies 517,677~B of the
+ESP-NN assembly kernels \cite{tflm,espnnesptf} (PlatformIO \texttt{espressif32}
+9.0.0, \texttt{ESP\_TF} 2.1.2, \texttt{qio\_opi} PSRAM). The firmware occupies 517,677~B of the
 3,342,336~B application flash partition (15.5\%) and 23,308~B static internal
 DRAM (7.1\% of 327,680~B); TFLite Micro requests a 1,210,152~B tensor arena,
 which is allocated in PSRAM because the first convolution alone produces a
@@ -423,16 +429,27 @@ Experiments in this work were run and tracked with OpenResearch~\cite{openresear
 \begin{thebibliography}{99}
 \raggedright
 \bibitem{adebayo2023} S.~Adebayo \emph{et al.}, ``Poultry vocalization signal dataset for early disease detection,'' \emph{Data in Brief}, 2023. doi: \url{10.1016/j.dib.2023.109528.}
+\bibitem{adebayo2023data} S.~Adebayo, ``Poultry Vocalization Signal Dataset for Early Disease Detection,'' Mendeley Data V2, 2023. doi: \url{10.17632/zp4nf2dxbh.2.}
 \bibitem{huang2025} J.~Huang \emph{et al.}, ``SmartEars: A practical framework for poultry respiratory monitoring via spectrogram-based audio classification and AI-assisted labeling,'' \emph{Computers and Electronics in Agriculture}, 2025. doi: \url{10.1016/j.compag.2025.111241.}
+\bibitem{huang2025data} J.~Huang, ``SmartEars: A Practical Framework for Poultry Respiratory Monitoring via Spectrogram-Based Audio Classification and AI-Assisted Labeling,'' Mendeley Data V2, 2025. doi: \url{10.17632/dy6gtvt4mk.2.}
 \bibitem{itegam2026} Nguyen-Ngoc \emph{et al.}, ``Development of a TinyML-based device for automatic detection of poultry diseases using chicken vocalizations,'' \emph{ITEGAM-JETIA}, 2026. doi: \url{10.5935/jetia.v12i60.3906.}
 \bibitem{andric2026} I.~K.~Andric \emph{et al.}, ``Acoustic feature extraction and multi-strategy knowledge distillation for poultry disease screening using acoustic signal vocalizations,'' \emph{IEEE Access}, 2026. doi: \url{10.1109/ACCESS.2026.3725312.}
 \bibitem{juarto2026} B.~Juarto, D.~Suandi, A.~Ratum, M.~Karmagatri, ``SmartEars-Lite: Leakage-aware spectrogram classification for poultry respiratory audio monitoring,'' \emph{ICISS}, 2026. doi: \url{10.1109/ICISS71466.2026.11715397.}
-\bibitem{neethirajan2023} S.~Neethirajan, ``Vocalization patterns in laying hens -- an analysis of stress-induced audio responses,'' Zenodo 10433023 / bioRxiv 2023. doi: \url{10.1101/2023.12.26.573338.}
+\bibitem{neethirajan2023} S.~Neethirajan, ``Vocalization patterns in laying hens -- an analysis of stress-induced audio responses,'' bioRxiv, 2023. doi: \url{10.1101/2023.12.26.573338.}
+\bibitem{neethirajan2023zenodo} S.~Neethirajan, ``Vocalization Patterns in Laying Hens -- An Analysis of Stress-Induced Audio Responses,'' Zenodo record 10433023, 2023. doi: \url{10.5281/zenodo.10433023.}
+\bibitem{bigdata2024} E.~Hassan \emph{et al.}, ``Optimizing poultry audio signal classification with deep learning and burn layer fusion,'' \emph{Journal of Big Data}, 11:135, 2024. doi: \url{10.1186/s40537-024-00985-8.}
+\bibitem{tase2025} ``Weighted Feature Fusion of CNNs Utilizing Magnitude and Phase Information for Chicken Health Detection,'' \emph{IEEE Transactions on Automation Science and Engineering}, 2025. doi: \url{10.1109/TASE.2025.3591801.}
+\bibitem{icasi2024} ``Deep Learning-Based Poultry Health Diagnosis: Detecting Abnormal Feces and Analyzing Vocalizations,'' \emph{ICASI}, 2024. doi: \url{10.1109/ICASI60819.2024.10547723.}
+\bibitem{atech2026} ``Machine learning framework for poultry disease detection using vocal pattern analysis,'' \emph{Smart Agricultural Technology}, 2026. doi: \url{10.1016/j.atech.2026.101816.}
+\bibitem{heatstress2026} ``Multidomain feature fusion for recognizing chicken vocalizations under heat stress,'' \emph{Poultry Science}, 2026. doi: \url{10.1016/j.psj.2026.107868.}
+\bibitem{sensors2025b} ``Decoding Poultry Welfare from Sound -- A Machine Learning Framework for Non-Invasive Acoustic Monitoring,'' \emph{Sensors}, 25:2912, 2025. doi: \url{10.3390/s25092912.}
 \bibitem{plos2025} ``Edge intelligence for poultry welfare: Utilizing tiny machine learning neural network processors for vocalization analysis,'' \emph{PLOS ONE}, 2025. doi: \url{10.1371/journal.pone.0316920} (Expression of Concern).
 \bibitem{sattar2026} F.~Sattar, ``Detection of respiratory diseases based on poultry vocalizations using deep learning,'' \emph{Biol. Life Sci. Forum}, 2026. doi: \url{10.3390/blsf2025054018.}
 \bibitem{bandelet2026} ``Bandelet transform-augmented vision transformer with BiGRU for poultry disease detection from audio vocalization signals,'' \emph{Poultry Science}, 2026. doi: \url{10.1016/j.psj.2026.108199.}
 \bibitem{lighttdnn2026} Z.~Wang \emph{et al.}, ``Light-TDNN: A lightweight acoustic model for panic stress recognition of caged laying hens in intensive farms,'' \emph{Computers and Electronics in Agriculture}, 2026. doi: \url{10.1016/j.compag.2026.111826.}
-\bibitem{csltsm2026} C.~Fang \emph{et al.}, ``CSLTSM-Net: A lightweight two-stream mixed neural network for chicken sound recognition,'' \emph{Computers and Electronics in Agriculture}, 2026. PII S0168169925012979.
+\bibitem{csltsm2025} C.~Fang \emph{et al.}, ``CSLTSM-Net: A lightweight two-stream mixed neural network for chicken sound recognition,'' \emph{Computers and Electronics in Agriculture}, 2025. doi: \url{10.1016/j.compag.2025.111191.}
+\bibitem{tflm} P.~David \emph{et al.}, ``TensorFlow Lite Micro: Embedded Machine Learning on TinyML Systems,'' \emph{Proceedings of MLSys}, 2021. \url{https://proceedings.mlsys.org/paper_files/paper/2021/hash/7b756fb83c4dfbc7bb1f7415c9aaebf1-Abstract.html}.
+\bibitem{espnnesptf} Espressif Systems, ``ESP-NN: Optimized Neural Network Kernels for ESP32-S3,'' \url{https://github.com/espressif/esp-nn}; and Nickjgniklu, ``ESP\_TF'' (TFLite Micro for Arduino/PlatformIO), v2.1.2, 2026.
 \bibitem{sensors2025} ``AI-powered vocalization analysis in poultry: Systematic review of health, behavior, and welfare monitoring,'' \emph{Sensors}, 2025. doi: \url{10.3390/s25134058.}
 \bibitem{front2026} ``Artificial intelligence for poultry disease and health monitoring: a narrative review of computer vision, multimodal sensing, edge AI, and generative AI,'' \emph{Frontiers in Animal Science}, 2026. doi: \url{10.3389/fanim.2026.1980049.}
 \bibitem{openresearch} alphaXiv, ``OpenResearch: The local-first harness and workspace for research agents,'' 2026. \url{https://github.com/alphaXiv/OpenResearch}.
