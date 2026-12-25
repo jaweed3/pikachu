@@ -316,16 +316,18 @@ during these runs; we report no estimated MCU numbers.
 \centering
 \caption{int8 TFLite deployment measurements (5-second log-mel windows).}
 \label{tab:deploy}
+\small\setlength{\tabcolsep}{5pt}
 \begin{tabular}{lcc}
 \toprule
 Platform & Size / footprint & Latency per window \\
 \midrule
 TFLite artifact (int8) & 95,016 B (92.8 KB) & -- \\
-Desktop x86\_64, XNNPACK & peak RSS 200.8 MB (300-clip run) & 1.43 ms mean, 2.04 ms p95 \\
-Raspberry Pi 5 (aarch64, XNNPACK) & peak RSS 200.8 MB & 3.24 ms mean, 3.25 ms p95 \\
-ESP32-S3-Sense & pending hardware & pending hardware \\
+Desktop x86\_64 & RSS 200.8 MB & 1.43 / 2.04 ms \\
+Raspberry Pi 5 (ARM64) & RSS 200.8 MB & 3.24 / 3.25 ms \\
+ESP32-S3-Sense & pending & pending \\
 \bottomrule
 \end{tabular}
+\normalsize
 \end{table}
 
 \subsection{Cross-dataset transfer to laying-hen stress audio}
