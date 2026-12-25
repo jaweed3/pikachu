@@ -16,3 +16,7 @@ dependencies = [
 [tool.uv]
 # Keep the environment inside the project snapshot; local runs reuse uv's cache.
 package = false
+
+[project.optional-dependencies]
+# Only needed for export_tflite.py and pi_benchmark.py; training does not need it.
+export = ["tensorflow>=2.16"]
