@@ -5,6 +5,7 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage[hidelinks]{hyperref}
+\emergencystretch=3em
 
 \title{Leakage-Safe TinyML for Poultry Respiratory Audio:\\
 Node- and Date-Disjoint Evaluation of a 93-KB Quantized Edge Model}
@@ -23,20 +24,24 @@ acquisition node or session in both training and test sets. We audit this
 problem on SmartEars, a public dataset of 6,000 five-second clips from 90
 acquisition nodes across three commercial farms, and evaluate a 65,667-parameter
 depthwise-separable log-mel CNN with simulated int8 quantization-aware training
-(QAT) exported as a 92.8-KB int8 TFLite model. Under random clip-level splits the
-model reaches 0.824 macro-F1 and 0.843 sick-class recall; under node-disjoint
-evaluation these drop to 0.673 and 0.772 (a 0.151 macro-F1 optimism gap), and
-under chronological date-disjoint evaluation to 0.579 and 0.537 (a 0.245 gap).
-The false-alarm rate rises from 44.4 to 149.0 and 123.9 alarms/hour (5-second
-clip proxy). Temperature scaling does not fix confidence under node shift
-(ECE 0.104 to 0.114) and, although it improves ECE under date shift (0.168 to
-0.093), threshold calibration cannot recover sick recall once ranking degrades
-(0.070 recall at 15.3 alarms/hour). The int8 TFLite artifact matches the PyTorch
-QAT model on the node-disjoint test set (0.678 macro-F1, 0.768 sick recall) and
-runs in 3.24~ms per 5-second window on a Raspberry Pi 5 (ARM64, XNNPACK) with
-exact numerical parity to a desktop TFLite interpreter. We release the split
-manifests, calibration curves and export pipeline; on-device ESP32-S3-Sense
-energy measurement remains future work.
+(QAT) exported as a 92.8-KB int8 TFLite model. Across three seeds, random
+clip-level splits reach $0.809\pm0.015$ macro-F1 and $0.847\pm0.038$ sick-class
+recall; under node-disjoint evaluation these drop to $0.678\pm0.021$ and
+$0.775\pm0.012$ (a $0.131\pm0.022$ optimism gap), and under chronological
+date-disjoint evaluation to $0.564\pm0.027$ and $0.509\pm0.032$ (a
+$0.246\pm0.031$ gap). False alarms rise from $61.2\pm17.4$ to
+$145.4\pm3.2$ and $117.2\pm7.3$ alarms/hour (5-second clip proxy). Temperature
+scaling does not fix confidence under node shift (ECE 0.104 to 0.114) and,
+although it improves ECE under date shift (0.168 to 0.093), threshold
+calibration cannot recover sick recall once ranking degrades (0.070 recall at
+15.3 alarms/hour). On an independent laying-hen stress dataset (Zenodo 10433023,
+102 files / 1,224 clips), the respiratory head fires zero Sick alarms while the
+frozen embedding transfers with held-out-week AUC 0.864. The int8 TFLite artifact
+matches the PyTorch QAT model on the node-disjoint test set (0.678 macro-F1,
+0.768 sick recall) and runs in 3.24~ms per 5-second window on a Raspberry Pi 5
+(ARM64, XNNPACK) with exact numerical parity to a desktop interpreter. We release
+the split manifests, calibration curves and export pipeline; on-device
+ESP32-S3-Sense energy measurement remains future work.
 \end{abstract}
 
 \section{Introduction}
@@ -175,25 +180,25 @@ rate $\le f$ for $f\in\{0.01,0.02,0.05,0.10\}$. Expected calibration error (ECE,
 report. All calibration parameters are fit on validation only.
 
 \section{Results}
-All main numbers come from one committed run of the width-48 QAT student under
-the three split regimes (seed 42, 12 epochs, AdamW $10^{-3}$ with cosine decay,
-batch 64, RTX 4060). Table~\ref{tab:protocols} and
+Main numbers are the mean $\pm$ standard deviation over three seeds (42, 43, 44)
+of the width-48 QAT student under the three split regimes (12 epochs, AdamW
+$10^{-3}$ with cosine decay, batch 64, RTX 4060). Table~\ref{tab:protocols} and
 Figure~\ref{fig:protocols} show the central leakage finding.
 
 \begin{table}[t]
 \centering
-\caption{Three-protocol evaluation of the width-48 int8-QAT student (single seed 42). False alarms/hour is a 5~s non-overlapping clip proxy.}
+\caption{Three-protocol evaluation of the width-48 int8-QAT student (mean $\pm$ SD over seeds 42, 43, 44). False alarms/hour is a 5~s non-overlapping clip proxy.}
 \label{tab:protocols}
 \begin{tabular}{lrrrr}
 \toprule
 Split & Macro-F1 & Sick recall & Sick AUC & FA / hour \\
 \midrule
-Random clip-level & 0.8240 & 0.8433 & 0.9560 & 44.4 \\
-Node-disjoint & 0.6727 & 0.7715 & 0.8727 & 149.0 \\
-Date-disjoint & 0.5792 & 0.5365 & 0.7775 & 123.9 \\
+Random clip-level & $0.809\pm0.015$ & $0.847\pm0.038$ & $0.952\pm0.006$ & $61.2\pm17.4$ \\
+Node-disjoint & $0.678\pm0.021$ & $0.775\pm0.012$ & $0.876\pm0.007$ & $145.4\pm3.2$ \\
+Date-disjoint & $0.564\pm0.027$ & $0.509\pm0.032$ & $0.774\pm0.004$ & $117.2\pm7.3$ \\
 \midrule
-Random $-$ node gap & 0.1512 & 0.0718 & 0.0833 & $-104.6$ \\
-Random $-$ date gap & 0.2448 & 0.3068 & 0.1785 & $-79.5$ \\
+Random $-$ node gap & $0.131\pm0.022$ & $0.072\pm0.032$ & $0.076$ & $-84.2$ \\
+Random $-$ date gap & $0.246\pm0.031$ & $0.338\pm0.050$ & $0.178$ & $-56.0$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -201,18 +206,19 @@ Random $-$ date gap & 0.2448 & 0.3068 & 0.1785 & $-79.5$ \\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figs/protocol_comparison.pdf}
-\caption{Protocol comparison for the same model (single seed 42): (a) macro-F1,
-(b) Sick-class recall, (c) false alarms per hour. Bars start at zero. Random
-clip-level evaluation overstates all three operational metrics relative to
-node- and date-disjoint deployment.}
+\caption{Protocol comparison for the same model, mean $\pm$ SD over three seeds
+(42, 43, 44): (a) macro-F1, (b) Sick-class recall, (c) false alarms per hour.
+Bars start at zero. Random clip-level evaluation overstates all three
+operational metrics relative to node- and date-disjoint deployment.}
 \label{fig:protocols}
 \end{figure}
 
-Node-disjoint evaluation costs 0.1512 macro-F1 and nearly triples false alarms
-per hour (44.4 to 149.0), while Sick AUC remains comparatively high (0.873):
-the model still ranks Sick clips but its argmax decision boundary is badly
-misplaced under node shift. Chronological drift is more severe: macro-F1 falls
-to 0.5792 and Sick recall to 0.5365, with Sick AUC dropping to 0.7775.
+Node-disjoint evaluation costs $0.131\pm0.022$ macro-F1 and raises false alarms
+from 61.2 to 145.4 per hour, while Sick AUC stays high ($0.876\pm0.007$): the
+model still ranks Sick clips but its argmax decision boundary is badly misplaced
+under node shift. Chronological drift is more severe: macro-F1 falls to
+$0.564\pm0.027$ and Sick recall to $0.509\pm0.032$, with Sick AUC dropping to
+$0.774\pm0.004$.
 
 \begin{figure}[t]
 \centering
@@ -223,6 +229,34 @@ partition remains near 0.42 throughout training, indicating genuine temporal
 distribution shift rather than convergence failure.}
 \label{fig:curves}
 \end{figure}
+
+\subsection{Ablations on the corrected v2 split}
+Table~\ref{tab:abl} isolates capacity, QAT and augmentation on the same v2
+node-disjoint split (seed 42). Doubling width from 24 to 48 improves grouped
+macro-F1 from 0.6259 to 0.6727 and Sick recall from 0.7053 to 0.7715 at 64.1~KB
+int8 (vs 17.4~KB). Simulated QAT at width 48 trades about 0.02--0.04 macro-F1
+for a 4$\times$ smaller int8 footprint (64.1~KB vs 256.5~KB float32) while
+\emph{raising} Sick recall from 0.7252 to 0.7715 -- no quantization collapse.
+Adding SpecAugment degrades both macro-F1 (0.6509) and Sick recall (0.7450), so
+it is not retained. An earlier width-96 teacher distilled into width 24 under the
+pre-correction parser also failed to beat the width-48 student (0.6177 grouped),
+so capacity plus QAT remains the final recipe.
+
+\begin{table}[t]
+\centering
+\caption{v2 node-disjoint ablations (seed 42; random clip split in parentheses for gap). Footprint is int8 for QAT models, float32 for the float model.}
+\label{tab:abl}
+\begin{tabular}{lrrrr}
+\toprule
+Configuration & Random & Node-disjoint & Sick recall & Footprint \\
+\midrule
+width 24, QAT & 0.7882 & 0.6259 & 0.7053 & 17.4 KB \\
+width 48, float32 & 0.8144 & 0.6914 & 0.7252 & 256.5 KB \\
+width 48, QAT + SpecAugment & 0.7894 & 0.6509 & 0.7450 & 64.1 KB \\
+\textbf{width 48, QAT (final)} & \textbf{0.8240} & \textbf{0.6727} & \textbf{0.7715} & \textbf{64.1 KB} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Alarm calibration under shift}
 Table~\ref{tab:cal} and Figure~\ref{fig:tradeoff} quantify the operational
@@ -294,12 +328,42 @@ ESP32-S3-Sense & pending hardware & pending hardware \\
 \end{tabular}
 \end{table}
 
+\subsection{Cross-dataset transfer to laying-hen stress audio}
+To probe transfer beyond respiratory screening, we evaluated the frozen width-48
+QAT student on Zenodo 10433023 (52 Super Nick chickens, 3 group cages,
+umbrella/dog-barking stress induction) \cite{neethirajan2023}. All 102 named MP3
+recordings were decoded into twelve 5~s log-mel clips each (1,224 clips; 612
+pre-stress \texttt{PrS}, 612 post-stress \texttt{PoS}) using the identical
+frontend. The three-class respiratory head never fires Sick on either condition
+(0\% Sick predictions), demonstrating that the decision boundary does not
+transfer across tasks or farms. The frozen 192-dimensional embedding, however,
+is informative: an $L_2$-regularised balanced logistic probe reaches AUC 0.864 /
+balanced accuracy 0.750 on a held-out week (week 5, 120 clips) and AUC 0.765 /
+balanced accuracy 0.705 on a held-out treatment group (Trt2, 684 clips), with
+AUC 0.976 but balanced accuracy 0.577 on the smaller held-out Trt1 split.
+Table~\ref{tab:transfer} summarises these directional results.
+
+\begin{table}[t]
+\centering
+\caption{Frozen-embedding transfer to Zenodo 10433023 (binary PrS vs PoS stress state; 1,224 five-second clips). Zero-shot Sick rate is 0.0 for both PrS and PoS.}
+\label{tab:transfer}
+\begin{tabular}{lrrrr}
+\toprule
+Held-out split & Train clips & Test clips & AUC & Balanced acc. \\
+\midrule
+Week 5 (temporal) & 1,104 & 120 & 0.864 & 0.750 \\
+Treatment group Trt2 & 540 & 684 & 0.765 & 0.705 \\
+Treatment group Trt1 & 1,068 & 156 & 0.976 & 0.577 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Discussion}
-\textbf{Why leakage matters more than architecture.} Our 0.1512 node-disjoint
-gap is consistent in direction with SmartEars-Lite's 0.0881 gap for a much
-larger RegNetY-400MF \cite{juarto2026}; corrected filename parsing (2,644
-suffixed segment files, 90 nodes) actually \emph{increased} the measured gap,
-highlighting that metadata bugs can hide leakage. Reported TinyML accuracies
+\textbf{Why leakage matters more than architecture.} Our $0.131\pm0.022$
+node-disjoint gap is consistent in direction with SmartEars-Lite's 0.0881 gap
+for a much larger RegNetY-400MF \cite{juarto2026}; corrected filename parsing
+(2,644 suffixed segment files, 90 nodes) actually \emph{increased} the measured
+gap, highlighting that metadata bugs can hide leakage. Reported TinyML accuracies
 above 90\% on PVSDEDD \cite{itegam2026,andric2026} should therefore not be
 compared to grouped evaluations without reconstructing disjoint recording or
 node groups.
@@ -315,20 +379,24 @@ than a fixed argmax alarm.
 pathogen-specific; classes are balanced by construction whereas farm prevalence
 is far lower, so absolute false-alarm rates must be reweighted for any real
 house. The \texttt{rpi} ID is an acquisition-node proxy rather than a bird
-identity. Public data contain no battery-cage laying-hen respiratory audio,
-so transfer to the user's battery-cage layer houses requires a field pilot.
-Results are from a single seed (42); multi-seed confidence intervals and
-cross-dataset transfer remain to be added.
+identity. Dataset B has 52 young chickens in three group cages, not battery-cage
+layers; its transfer result is directional and uses a stress-state label rather
+than respiratory disease. Public data contain no battery-cage laying-hen
+respiratory audio, so deployment on battery-cage layer houses requires a field
+pilot and on-device ESP32-S3-Sense energy measurement.
 
 \section{Conclusion}
 We presented a reproducible, leakage-safe evaluation of a 92.8-KB int8-QAT
-poultry respiratory audio model. Random clip-level splits overstate macro-F1 by
-0.151 (node-disjoint) and 0.245 (date-disjoint), and understate false alarms per
-hour by factors of 3.4 and 2.8. The int8 model runs in 3.24~ms per window on
-Raspberry Pi 5 with exact parity to desktop TFLite. These results give a
-deployment-grade baseline for acoustic poultry screening and show that
-split hygiene and alarm calibration, not model size alone, govern real-world
-reliability.
+poultry respiratory audio model over three seeds. Random clip-level splits
+overstate macro-F1 by $0.131\pm0.022$ (node-disjoint) and $0.246\pm0.031$
+(date-disjoint), and understate false alarms per hour by factors of 2.4 and 1.9.
+QAT preserves ranking and raises Sick recall relative to a float model of the
+same width at 4$\times$ smaller int8 footprint; the exported TFLite artifact runs
+in 3.24~ms per window on Raspberry Pi 5 with exact parity to desktop TFLite, and
+its frozen embedding transfers directionally to an independent laying-hen stress
+dataset. These results give a deployment-grade baseline for acoustic poultry
+screening and show that split hygiene, drift monitoring and alarm calibration,
+not model size alone, govern real-world reliability.
 
 \section*{Acknowledgments}
 Experiments in this work were run and tracked with OpenResearch~\cite{openresearch}.
