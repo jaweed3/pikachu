@@ -40,6 +40,7 @@ except Exception:  # noqa: BLE001
     sys.modules["orx_run"] = _Off()
     import orx_run as orx
 
+import calibrate as cal
 from model import SmallAudioCNN, count_params
 from qat import enable_qat
 from smartears_data import CLIP_SECONDS, LABELS, build_splits, ensure_features, load_manifest, split_summary
@@ -174,8 +175,13 @@ def train_one(name: str, split: dict, features: np.ndarray, labels: np.ndarray, 
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 
     model.load_state_dict(best_state)
-    _, test_prob = predict(model, features, te, device)
+    val_logits, val_prob = predict(model, features, va, device)
+    test_logits, test_prob = predict(model, features, te, device)
     test_m = metrics_from_probs(labels[te], test_prob)
+    np.save(OUT_DIR / f"logits_val_{name}.npy", val_logits)
+    np.save(OUT_DIR / f"probs_val_{name}.npy", val_prob)
+    np.save(OUT_DIR / f"y_val_{name}.npy", labels[va])
+    np.save(OUT_DIR / f"logits_{name}.npy", test_logits)
     np.save(OUT_DIR / f"probs_{name}.npy", test_prob)
     np.save(OUT_DIR / f"y_true_{name}.npy", labels[te])
     torch.save(best_state, OUT_DIR / f"model_{name}.pt")
@@ -255,6 +261,58 @@ def main() -> int:
     for mode in ("random", "node_grouped"):
         for cname, cm in results[mode]["test"]["per_class"].items():
             run.row("per_class", split=mode, class_name=cname, recall=cm["recall"], precision=cm["precision"], f1=cm["f1"])
+    # RQ3: fit temperature and sick threshold on node-disjoint validation only
+    lv = np.load(OUT_DIR / "logits_val_node_grouped.npy")
+    yv = np.load(OUT_DIR / "y_val_node_grouped.npy")
+    lt = np.load(OUT_DIR / "logits_node_grouped.npy")
+    yt = np.load(OUT_DIR / "y_true_node_grouped.npy")
+    temp = cal.fit_temperature(lv, yv)
+    prob_val_t = cal.softmax(lv, temp)
+    prob_test_t = cal.softmax(lt, temp)
+    ece_before = cal.ece(cal.softmax(lt, 1.0), yt)
+    ece_after = cal.ece(prob_test_t, yt)
+    target_fpr = 0.02
+    tau = cal.choose_threshold(prob_val_t[:, 1], yv, target_fpr)
+    cal_m = cal.threshold_metrics(prob_test_t[:, 1], yt, tau)
+    cal_m["macro_f1"] = float(f1_score(yt, prob_test_t.argmax(axis=1), average="macro"))
+    cal_m["accuracy"] = float((prob_test_t.argmax(axis=1) == yt).mean())
+    selective = cal.selective_curve(prob_test_t, yt)
+    for tfpr in (0.01, 0.02, 0.05, 0.10):
+        t = cal.choose_threshold(prob_val_t[:, 1], yv, tfpr)
+        m = cal.threshold_metrics(prob_test_t[:, 1], yt, t)
+        run.row(
+            "calibration",
+            target_fpr=tfpr,
+            tau=t,
+            sick_recall=m["sick_recall"],
+            false_alarms_per_hour=m["false_alarms_per_hour"],
+            alarm_rate_per_hour=m["alarm_rate_per_hour"],
+        )
+    for row in selective:
+        run.row("selective", coverage=row["coverage"], accuracy_covered=row["accuracy_covered"], sick_recall_covered=row["sick_recall_covered"])
+    cal_signals = {
+        "temp": temp,
+        "threshold": tau,
+        "ece_before": ece_before,
+        "ece_after": ece_after,
+        "macro_f1_grouped_cal": cal_m["macro_f1"],
+        "accuracy_grouped_cal": cal_m["accuracy"],
+        "sick_recall_grouped_cal": cal_m["sick_recall"],
+        "false_alarms_per_hour_cal": cal_m["false_alarms_per_hour"],
+        "alarm_rate_per_hour_cal": cal_m["alarm_rate_per_hour"],
+        "coverage80_accuracy": selective[2]["accuracy_covered"],
+    }
+    run.step(2, **cal_signals)
+    results["calibration"] = {
+        "temp": temp,
+        "tau": tau,
+        "target_fpr_val": target_fpr,
+        "ece_before": ece_before,
+        "ece_after": ece_after,
+        "test": cal_m,
+        "selective": selective,
+    }
+    print(json.dumps({"calibration": results["calibration"]}, indent=1), flush=True)
     results["summary"] = final
     results["splits"] = summary
     results["config"] = {

@@ -17,10 +17,21 @@
 <signal name="node_grouped_val_sick_recall" label="Val sick recall (node-disjoint)" digits="3" better="higher" />
 <signal name="random_loss" label="Train loss (random)" digits="3" better="lower" />
 <signal name="node_grouped_loss" label="Train loss (node-disjoint)" digits="3" better="lower" />
-<view headline="macro_f1_grouped macro_f1_random random_val_macro_f1 node_grouped_val_macro_f1">
-  <text>Live validation: random **{random_val_macro_f1}** (sick recall {random_val_sick_recall}), node-disjoint **{node_grouped_val_macro_f1}** (sick recall {node_grouped_val_sick_recall}). Final test: grouped macro-F1 {macro_f1_grouped} vs random {macro_f1_random} (gap {leakage_gap_macro_f1}); {int8_kb_approx} KB int8 approx.</text>
+<signal name="temp" label="Fitted temperature" digits="2" />
+<signal name="threshold" label="Sick alarm threshold" digits="3" />
+<signal name="ece_before" label="ECE before calibration" digits="3" better="lower" />
+<signal name="ece_after" label="ECE after calibration" digits="3" better="lower" />
+<signal name="macro_f1_grouped_cal" label="Macro-F1 calibrated (grouped)" digits="3" better="higher" />
+<signal name="sick_recall_grouped_cal" label="Sick recall calibrated (grouped)" digits="3" better="higher" />
+<signal name="false_alarms_per_hour_cal" label="False alarms/hour calibrated" digits="1" better="lower" />
+<signal name="alarm_rate_per_hour_cal" label="Total alarms/hour calibrated" digits="1" />
+<signal name="coverage80_accuracy" label="Accuracy at 80% coverage" digits="3" better="higher" />
+<view headline="macro_f1_grouped macro_f1_random random_val_macro_f1">
+  <text>Argmax test: grouped {macro_f1_grouped} vs random {macro_f1_random} (gap {leakage_gap_macro_f1}), sick recall {sick_recall_grouped}, {false_alarms_per_hour_grouped} FA/h. Calibrated (T={temp}, tau={threshold}): sick recall {sick_recall_grouped_cal} at {false_alarms_per_hour_cal} FA/h; ECE {ece_before} -&gt; {ece_after}; 80%-coverage accuracy {coverage80_accuracy}.</text>
   <chart y="random_val_macro_f1 node_grouped_val_macro_f1" x-range="run" />
   <chart y="macro_f1_random macro_f1_grouped" x-range="run" />
-  <stats of="random_val_macro_f1 node_grouped_val_macro_f1 macro_f1_grouped macro_f1_random leakage_gap_macro_f1 sick_recall_grouped sick_recall_random" />
+  <stats of="macro_f1_grouped macro_f1_random leakage_gap_macro_f1 sick_recall_grouped false_alarms_per_hour_grouped sick_recall_grouped_cal false_alarms_per_hour_cal" />
   <table name="per_class" columns="split class_name recall precision f1" />
+  <table name="calibration" columns="target_fpr tau sick_recall false_alarms_per_hour alarm_rate_per_hour" />
+  <table name="selective" columns="coverage accuracy_covered sick_recall_covered" />
 </view>
