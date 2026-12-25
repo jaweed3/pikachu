@@ -182,7 +182,7 @@ def train_one(name: str, split: dict, features: np.ndarray, labels: np.ndarray, 
 
 def main() -> int:
     OUT_DIR.mkdir(exist_ok=True)
-    run = orx.progress(phase="preprocess")
+    run = orx.progress(total=6000, unit="files", phase="preprocess")
     # declare the fixed plan up front
     orx.plan(
         [
