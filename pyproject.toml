@@ -1,0 +1,18 @@
+[project]
+name = "poultry-edge-audio"
+version = "0.1.0"
+description = "Leakage-safe TinyML poultry respiratory audio on SmartEars"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.5",
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "soundfile>=0.12",
+    "scikit-learn>=1.5",
+    "matplotlib>=3.9",
+    "tqdm>=4.66",
+]
+
+[tool.uv]
+# Keep the environment inside the project snapshot; local runs reuse uv's cache.
+package = false

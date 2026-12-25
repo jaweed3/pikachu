@@ -1,0 +1,23 @@
+<signal name="macro_f1_random" label="Macro-F1 (random clip split)" digits="3" better="higher" />
+<signal name="macro_f1_grouped" label="Macro-F1 (node-disjoint)" digits="3" better="higher" />
+<signal name="leakage_gap_macro_f1" label="Leakage gap (random - grouped)" digits="3" better="lower" />
+<signal name="accuracy_random" label="Accuracy (random)" digits="3" better="higher" />
+<signal name="accuracy_grouped" label="Accuracy (node-disjoint)" digits="3" better="higher" />
+<signal name="sick_recall_random" label="Sick recall (random)" digits="3" better="higher" />
+<signal name="sick_recall_grouped" label="Sick recall (node-disjoint)" digits="3" better="higher" />
+<signal name="sick_auc_random" label="Sick AUC (random)" digits="3" better="higher" />
+<signal name="sick_auc_grouped" label="Sick AUC (node-disjoint)" digits="3" better="higher" />
+<signal name="false_alarms_per_hour_random" label="False alarms/hour proxy (random)" digits="1" better="lower" />
+<signal name="false_alarms_per_hour_grouped" label="False alarms/hour proxy (grouped)" digits="1" better="lower" />
+<signal name="params" label="Parameters" digits="0" />
+<signal name="int8_kb_approx" label="Int8 size (KB, approx)" digits="1" better="lower" />
+<signal name="random_val_macro_f1" label="Val macro-F1 (random)" digits="3" better="higher" />
+<signal name="node_grouped_val_macro_f1" label="Val macro-F1 (node-disjoint)" digits="3" better="higher" />
+<signal name="random_loss" label="Train loss (random)" digits="3" better="lower" />
+<signal name="node_grouped_loss" label="Train loss (node-disjoint)" digits="3" better="lower" />
+<view headline="macro_f1_grouped macro_f1_random">
+  <text>Leakage-safe baseline: **grouped macro-F1 {macro_f1_grouped}** vs random clip **{macro_f1_random}** (gap {leakage_gap_macro_f1}); sick recall {sick_recall_grouped}/{sick_recall_random}; model {int8_kb_approx} KB int8 approx.</text>
+  <chart y="macro_f1_random macro_f1_grouped" y-scale="linear" x-range="run" />
+  <stats of="macro_f1_grouped macro_f1_random leakage_gap_macro_f1 sick_recall_grouped sick_recall_random" />
+  <table name="per_class" columns="split class_name recall precision f1" />
+</view>
