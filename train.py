@@ -48,7 +48,7 @@ EPOCHS = 12
 BATCH_SIZE = 64
 LR = 1e-3
 WEIGHT_DECAY = 1e-4
-WIDTH = 24
+WIDTH = 48
 OUT_DIR = Path("outputs")
 
 
