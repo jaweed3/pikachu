@@ -13,11 +13,14 @@
 <signal name="int8_kb_approx" label="Int8 size (KB, approx)" digits="1" better="lower" />
 <signal name="random_val_macro_f1" label="Val macro-F1 (random)" digits="3" better="higher" />
 <signal name="node_grouped_val_macro_f1" label="Val macro-F1 (node-disjoint)" digits="3" better="higher" />
+<signal name="random_val_sick_recall" label="Val sick recall (random)" digits="3" better="higher" />
+<signal name="node_grouped_val_sick_recall" label="Val sick recall (node-disjoint)" digits="3" better="higher" />
 <signal name="random_loss" label="Train loss (random)" digits="3" better="lower" />
 <signal name="node_grouped_loss" label="Train loss (node-disjoint)" digits="3" better="lower" />
-<view headline="macro_f1_grouped macro_f1_random">
-  <text>Leakage-safe baseline: **grouped macro-F1 {macro_f1_grouped}** vs random clip **{macro_f1_random}** (gap {leakage_gap_macro_f1}); sick recall {sick_recall_grouped}/{sick_recall_random}; model {int8_kb_approx} KB int8 approx.</text>
-  <chart y="macro_f1_random macro_f1_grouped" y-scale="linear" x-range="run" />
-  <stats of="macro_f1_grouped macro_f1_random leakage_gap_macro_f1 sick_recall_grouped sick_recall_random" />
+<view headline="macro_f1_grouped macro_f1_random random_val_macro_f1 node_grouped_val_macro_f1">
+  <text>Live validation: random **{random_val_macro_f1}** (sick recall {random_val_sick_recall}), node-disjoint **{node_grouped_val_macro_f1}** (sick recall {node_grouped_val_sick_recall}). Final test: grouped macro-F1 {macro_f1_grouped} vs random {macro_f1_random} (gap {leakage_gap_macro_f1}); {int8_kb_approx} KB int8 approx.</text>
+  <chart y="random_val_macro_f1 node_grouped_val_macro_f1" x-range="run" />
+  <chart y="macro_f1_random macro_f1_grouped" x-range="run" />
+  <stats of="random_val_macro_f1 node_grouped_val_macro_f1 macro_f1_grouped macro_f1_random leakage_gap_macro_f1 sick_recall_grouped sick_recall_random" />
   <table name="per_class" columns="split class_name recall precision f1" />
 </view>
