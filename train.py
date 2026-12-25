@@ -41,6 +41,7 @@ except Exception:  # noqa: BLE001
     import orx_run as orx
 
 from model import SmallAudioCNN, count_params
+from qat import enable_qat
 from smartears_data import CLIP_SECONDS, LABELS, build_splits, ensure_features, load_manifest, split_summary
 
 SEED = 42
@@ -49,6 +50,7 @@ BATCH_SIZE = 64
 LR = 1e-3
 WEIGHT_DECAY = 1e-4
 WIDTH = 48
+QAT = True
 OUT_DIR = Path("outputs")
 
 
@@ -125,11 +127,13 @@ def train_one(name: str, split: dict, features: np.ndarray, labels: np.ndarray, 
     set_seed(SEED)
     tr, va, te = split["train"], split["val"], split["test"]
     model = SmallAudioCNN(n_classes=len(LABELS), width=WIDTH).to(device)
+    if QAT:
+        enable_qat(model)
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=EPOCHS, eta_min=1e-5)
     criterion = nn.CrossEntropyLoss()
     n_params = count_params(model)
-    print(f"[{name}] params={n_params} train={len(tr)} val={len(va)} test={len(te)} device={device}", flush=True)
+    print(f"[{name}] params={n_params} qat={QAT} train={len(tr)} val={len(va)} test={len(te)} device={device}", flush=True)
 
     rng = np.random.default_rng(SEED)
     best_val = -1.0
@@ -260,6 +264,7 @@ def main() -> int:
         "lr": LR,
         "weight_decay": WEIGHT_DECAY,
         "width": WIDTH,
+        "qat": QAT,
         "labels": list(LABELS),
     }
     (OUT_DIR / "results.json").write_text(json.dumps(results, indent=1))
