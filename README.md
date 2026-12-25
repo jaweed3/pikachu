@@ -22,4 +22,4 @@ The gap between random and disjoint splits quantifies how much random splitting 
 
 ## Citation
 
-See `CITATION.cff`. A Zenodo DOI for the archived release will be added here once minted.
+See `CITATION.cff`. Archived release v1.0.0: [10.5281/zenodo.25643076](https://doi.org/10.5281/zenodo.25643076) (concept DOI for all versions: [10.5281/zenodo.25643075](https://doi.org/10.5281/zenodo.25643075)).
