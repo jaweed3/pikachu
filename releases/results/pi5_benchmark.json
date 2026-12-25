@@ -1,0 +1,22 @@
+{
+ "hardware": "Raspberry Pi 5 (aarch64, Cortex-A76, 4 vCPU, 8GB RAM)",
+ "runtime": "ai-edge-litert",
+ "model_bytes": 95016,
+ "input_shape": "[  1  64 313   1]",
+ "input_scale": 0.03453584387898445,
+ "input_zero_point": -16,
+ "n_samples": 300,
+ "metrics": {
+  "accuracy": 0.7233333333333334,
+  "macro_f1": 0.728586960393432,
+  "sick_recall": 0.8064516129032258,
+  "false_alarms_per_hour_proxy": 60.504201680672274
+ },
+ "latency_ms": {
+  "mean": 3.236019623333467,
+  "p50": 3.235620000026529,
+  "p95": 3.2519558000160487,
+  "max": 3.360896000003777
+ },
+ "peak_rss_kb": 200784
+}

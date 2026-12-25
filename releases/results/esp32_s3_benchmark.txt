@@ -1,0 +1,11 @@
+=== ESP32-S3 SmartEars QAT int8 benchmark (2026-12-26) ===
+Board: ESP32-S3 (QFN56 rev v0.2, 240 MHz, 8 MB flash, 8 MB PSRAM, USB-Serial/JTAG, MAC 80:b5:4e:f1:2f:20)
+Firmware: PlatformIO espressif32 9.0.0, arduino-esp32 4.40000.0, ESP_TF 2.1.2 (TFLite Micro + ESP-NN assembly kernels for ESP32-S3)
+Build flags: -DARDUINO_USB_CDC_ON_BOOT=1 -DBOARD_HAS_PSRAM -DESP_NN -DCONFIG_NN_OPTIMIZED -DARCH_ESP32_S3; board_build.arduino.memory_type = qio_opi
+Model: smartears_qat_w48.tflite, 95,016 bytes (92.8 KB), int8 weights & activations, input int8 [1,64,313,1] scale 0.034536 zp -16, output dequantized float32 logits
+Flash used: 517,677 B of 3,342,336 B app partition (15.5%)
+Static DRAM: 23,308 B of 327,680 B internal SRAM (7.1%)
+TFLM tensor arena: 1,210,152 B allocated in PSRAM (8 MB), after PSRAM enabled with qio_opi
+Latency (esp_timer, ESP-NN kernels, 3 real node-disjoint test clips): mean 1545.368 ms, p50 1545.338 ms, p95 1545.534 ms, max 1545.534 ms per 5-second window
+Predictions: 3/3 correct vs desktop TFLite expected labels [2,0,0]; max abs logit diff 0.2373 (ESP-NN int8 vs XNNPACK int8)
+Free heap after: 7,395,412 B; energy/current measurement pending external power meter.

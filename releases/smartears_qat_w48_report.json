@@ -1,0 +1,69 @@
+{
+ "tflite_path": "/home/master_core_ti/pikachu-data/smartears_qat_w48.tflite",
+ "tflite_bytes": 95016,
+ "tflite_kb": 92.7890625,
+ "input_quantization": {
+  "scale": 0.03453584387898445,
+  "zero_point": -16,
+  "shape": "[  1  64 313   1]"
+ },
+ "output_quantization": {
+  "scale": 0.0,
+  "zero_point": 0
+ },
+ "float_port_max_logit_diff": 0.38280272483825684,
+ "pytorch_qat_test": {
+  "accuracy": 0.6736958934517203,
+  "macro_f1": 0.6727307408074314,
+  "sick_recall": 0.7715231788079471,
+  "sick_auc": 0.8763170405421841,
+  "false_alarms_per_hour_proxy": 149.0484140233723,
+  "confusion_matrix": [
+   [
+    171,
+    78,
+    61
+   ],
+   [
+    60,
+    233,
+    9
+   ],
+   [
+    40,
+    46,
+    203
+   ]
+  ]
+ },
+ "tflite_int8_test": {
+  "accuracy": 0.6803551609322974,
+  "macro_f1": 0.6782226806440828,
+  "sick_recall": 0.7682119205298014,
+  "sick_auc": 0.8808223418722152,
+  "false_alarms_per_hour_proxy": 137.02838063439063,
+  "confusion_matrix": [
+   [
+    167,
+    72,
+    71
+   ],
+   [
+    59,
+    232,
+    11
+   ],
+   [
+    33,
+    42,
+    214
+   ]
+  ]
+ },
+ "latency_ms": {
+  "mean": 1.4279425537097268,
+  "p50": 1.3502059737220407,
+  "p95": 2.0400038483785448,
+  "host": "pc-putih x86_64 CPU"
+ }
+}

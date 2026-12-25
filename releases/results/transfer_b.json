@@ -1,0 +1,44 @@
+{
+ "source_model": "/home/master_core_ti/.orx/engine/runs/68bab081-2020-4d1e-981a-1971b731aaa9/repo/outputs/model_node_grouped.pt",
+ "n_clips": 1224,
+ "n_files": 102,
+ "groups": {
+  "Ctrl": 384,
+  "Trt1": 156,
+  "Trt2": 684
+ },
+ "weeks": {
+  "1": 228,
+  "2": 276,
+  "3": 240,
+  "4": 360,
+  "5": 120
+ },
+ "zero_shot_sick_rate": {
+  "PrS": 0.0,
+  "PoS": 0.0
+ },
+ "splits": {
+  "heldout_week": {
+   "n_train": 1104,
+   "n_test": 120,
+   "test_pos_rate": 0.5,
+   "auc": 0.8638888888888889,
+   "balanced_accuracy": 0.75
+  },
+  "heldout_group_Trt2": {
+   "n_train": 540,
+   "n_test": 684,
+   "test_pos_rate": 0.5087719298245614,
+   "auc": 0.7651289682539681,
+   "balanced_accuracy": 0.7054597701149425
+  },
+  "heldout_group_Trt1": {
+   "n_train": 1068,
+   "n_test": 156,
+   "test_pos_rate": 0.46153846153846156,
+   "auc": 0.9758597883597884,
+   "balanced_accuracy": 0.5773809523809523
+  }
+ }
+}

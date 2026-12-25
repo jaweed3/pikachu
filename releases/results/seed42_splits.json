@@ -1,0 +1,183 @@
+{
+ "random": {
+  "train": {
+   "n": 4200,
+   "counts": {
+    "healthy": 1400,
+    "sick": 1400,
+    "none": 1400
+   },
+   "n_nodes": 80
+  },
+  "val": {
+   "n": 900,
+   "counts": {
+    "healthy": 300,
+    "sick": 300,
+    "none": 300
+   },
+   "n_nodes": 57
+  },
+  "test": {
+   "n": 900,
+   "counts": {
+    "healthy": 300,
+    "sick": 300,
+    "none": 300
+   },
+   "n_nodes": 57
+  }
+ },
+ "node_grouped": {
+  "train": {
+   "n": 4174,
+   "counts": {
+    "healthy": 1430,
+    "sick": 1398,
+    "none": 1346
+   },
+   "n_nodes": 73
+  },
+  "val": {
+   "n": 925,
+   "counts": {
+    "healthy": 260,
+    "sick": 300,
+    "none": 365
+   },
+   "n_nodes": 8
+  },
+  "test": {
+   "n": 901,
+   "counts": {
+    "healthy": 310,
+    "sick": 302,
+    "none": 289
+   },
+   "n_nodes": 5
+  }
+ },
+ "date_grouped": {
+  "train": {
+   "n": 2629,
+   "counts": {
+    "healthy": 864,
+    "sick": 748,
+    "none": 1017
+   },
+   "n_nodes": 14
+  },
+  "val": {
+   "n": 361,
+   "counts": {
+    "healthy": 123,
+    "sick": 171,
+    "none": 67
+   },
+   "n_nodes": 57
+  },
+  "test": {
+   "n": 3010,
+   "counts": {
+    "healthy": 1013,
+    "sick": 1081,
+    "none": 916
+   },
+   "n_nodes": 73
+  }
+ },
+ "node_lists": {
+  "train": [
+   "rpi0002",
+   "rpi0003",
+   "rpi0004",
+   "rpi0007",
+   "rpi0009",
+   "rpi0014",
+   "rpi0015",
+   "rpi0016",
+   "rpi0017",
+   "rpi0018",
+   "rpi0019",
+   "rpi0020",
+   "rpi0021",
+   "rpi0022",
+   "rpi0023",
+   "rpi0024",
+   "rpi0025",
+   "rpi0026",
+   "rpi0028",
+   "rpi0029",
+   "rpi0030",
+   "rpi0031",
+   "rpi0032",
+   "rpi0033",
+   "rpi0034",
+   "rpi0035",
+   "rpi0038",
+   "rpi0039",
+   "rpi0040",
+   "rpi0042",
+   "rpi0044",
+   "rpi0045",
+   "rpi0046",
+   "rpi0049",
+   "rpi0050",
+   "rpi0051",
+   "rpi0052",
+   "rpi0053",
+   "rpi0054",
+   "rpi0055",
+   "rpi0056",
+   "rpi0057",
+   "rpi0058",
+   "rpi0059",
+   "rpi0060",
+   "rpi0061",
+   "rpi0062",
+   "rpi0063",
+   "rpi0064",
+   "rpi0065",
+   "rpi0067",
+   "rpi0068",
+   "rpi0069",
+   "rpi0070",
+   "rpi0071",
+   "rpi0072",
+   "rpi0073",
+   "rpi0074",
+   "rpi0076",
+   "rpi0077",
+   "rpi0078",
+   "rpi0079",
+   "rpi0081",
+   "rpi0082",
+   "rpi0083",
+   "rpi0084",
+   "rpi0113",
+   "rpi0114",
+   "rpi0115",
+   "rpi0116",
+   "rpi0117",
+   "rpi0118",
+   "unknown"
+  ],
+  "val": [
+   "rpi0005",
+   "rpi0006",
+   "rpi0008",
+   "rpi0011",
+   "rpi0027",
+   "rpi0075",
+   "rpi0080",
+   "rpi0112"
+  ],
+  "test": [
+   "rpi0001",
+   "rpi0010",
+   "rpi0012",
+   "rpi0013",
+   "rpi0048"
+  ]
+ }
+}
