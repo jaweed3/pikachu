@@ -198,17 +198,17 @@ def train_one(name: str, split: dict, features: np.ndarray, labels: np.ndarray, 
 def main() -> int:
     OUT_DIR.mkdir(exist_ok=True)
     run = orx.progress(total=6000, unit="files", phase="preprocess")
-    # declare the fixed plan up front
     orx.plan(
         [
             {"phase": "preprocess", "of": 6000, "unit": "files"},
             {"phase": "train_random", "of": EPOCHS, "unit": "epochs"},
             {"phase": "train_node_grouped", "of": EPOCHS, "unit": "epochs"},
-            {"phase": "eval", "of": 2, "unit": "splits"},
+            {"phase": "train_date_grouped", "of": EPOCHS, "unit": "epochs"},
+            {"phase": "eval", "of": 3, "unit": "splits"},
         ]
     )
     t_start = time.time()
-    manifest = load_manifest()
+    load_manifest()
     run.phase("preprocess", total=6000, unit="files")
     last = {"n": 0}
 
@@ -221,109 +221,101 @@ def main() -> int:
     run.step(6000)
     print(f"features: shape={features.shape} dtype={features.dtype} cached={info['cached']}", flush=True)
 
-    split = build_splits(labels, nodes, seed=SEED)
+    split = build_splits(labels, nodes, seed=SEED, dates=dates)
     summary = split_summary(split, labels, nodes)
     (OUT_DIR / "splits.json").write_text(json.dumps(summary, indent=1))
-    print(f"splits: {json.dumps({k: {s: summary[k][s]['n'] for s in ('train','val','test')} for k in ('random','node_grouped')})}", flush=True)
+    print(f"splits: {json.dumps({k: {s: summary[k][s]['n'] for s in ('train','val','test')} for k in ('random','node_grouped','date_grouped')})}", flush=True)
+    print(f"date_ranges: {json.dumps(split.get('date_ranges'))}", flush=True)
 
     device = pick_device()
     print(f"device={device} torch={torch.__version__}", flush=True)
 
     results = {}
-    run.phase("train_random", total=EPOCHS, unit="epochs")
-    results["random"] = train_one("random", split["random"], features, labels, device, run)
+    for phase_name, mode in (
+        ("train_random", "random"),
+        ("train_node_grouped", "node_grouped"),
+        ("train_date_grouped", "date_grouped"),
+    ):
+        run.phase(phase_name, total=EPOCHS, unit="epochs")
+        results[mode] = train_one(mode, split[mode], features, labels, device, run)
 
-    run.phase("train_node_grouped", total=EPOCHS, unit="epochs")
-    results["node_grouped"] = train_one("node_grouped", split["node_grouped"], features, labels, device, run)
-
-    run.phase("eval", total=2, unit="splits")
-    rnd = results["random"]["test"]
-    grp = results["node_grouped"]["test"]
-    gap = rnd["macro_f1"] - grp["macro_f1"]
+    run.phase("eval", total=3, unit="splits")
+    rnd, grp, dat = results["random"]["test"], results["node_grouped"]["test"], results["date_grouped"]["test"]
     final = {
         "macro_f1_random": rnd["macro_f1"],
         "macro_f1_grouped": grp["macro_f1"],
-        "leakage_gap_macro_f1": gap,
+        "macro_f1_date": dat["macro_f1"],
+        "leakage_gap_macro_f1": rnd["macro_f1"] - grp["macro_f1"],
+        "date_gap_macro_f1": rnd["macro_f1"] - dat["macro_f1"],
         "accuracy_random": rnd["accuracy"],
         "accuracy_grouped": grp["accuracy"],
+        "accuracy_date": dat["accuracy"],
         "sick_recall_random": rnd["sick_recall"],
         "sick_recall_grouped": grp["sick_recall"],
+        "sick_recall_date": dat["sick_recall"],
         "sick_auc_random": rnd["sick_auc"],
         "sick_auc_grouped": grp["sick_auc"],
+        "sick_auc_date": dat["sick_auc"],
         "false_alarms_per_hour_random": rnd["false_alarms_per_hour_proxy"],
         "false_alarms_per_hour_grouped": grp["false_alarms_per_hour_proxy"],
+        "false_alarms_per_hour_date": dat["false_alarms_per_hour_proxy"],
         "params": results["node_grouped"]["params"],
         "float32_kb": results["node_grouped"]["params"] * 4 / 1024.0,
         "int8_kb_approx": results["node_grouped"]["params"] / 1024.0,
         "elapsed_seconds": time.time() - t_start,
     }
     run.step(1, **{k: v for k, v in final.items() if isinstance(v, (int, float))})
-    for mode in ("random", "node_grouped"):
+    for mode in ("random", "node_grouped", "date_grouped"):
         for cname, cm in results[mode]["test"]["per_class"].items():
             run.row("per_class", split=mode, class_name=cname, recall=cm["recall"], precision=cm["precision"], f1=cm["f1"])
-    # RQ3: fit temperature and sick threshold on node-disjoint validation only
-    lv = np.load(OUT_DIR / "logits_val_node_grouped.npy")
-    yv = np.load(OUT_DIR / "y_val_node_grouped.npy")
-    lt = np.load(OUT_DIR / "logits_node_grouped.npy")
-    yt = np.load(OUT_DIR / "y_true_node_grouped.npy")
-    temp = cal.fit_temperature(lv, yv)
-    prob_val_t = cal.softmax(lv, temp)
-    prob_test_t = cal.softmax(lt, temp)
-    ece_before = cal.ece(cal.softmax(lt, 1.0), yt)
-    ece_after = cal.ece(prob_test_t, yt)
-    target_fpr = 0.02
-    tau = cal.choose_threshold(prob_val_t[:, 1], yv, target_fpr)
-    cal_m = cal.threshold_metrics(prob_test_t[:, 1], yt, tau)
-    cal_m["macro_f1"] = float(f1_score(yt, prob_test_t.argmax(axis=1), average="macro"))
-    cal_m["accuracy"] = float((prob_test_t.argmax(axis=1) == yt).mean())
-    selective = cal.selective_curve(prob_test_t, yt)
-    for tfpr in (0.01, 0.02, 0.05, 0.10):
-        t = cal.choose_threshold(prob_val_t[:, 1], yv, tfpr)
-        m = cal.threshold_metrics(prob_test_t[:, 1], yt, t)
-        run.row(
-            "calibration",
-            target_fpr=tfpr,
-            tau=t,
-            sick_recall=m["sick_recall"],
-            false_alarms_per_hour=m["false_alarms_per_hour"],
-            alarm_rate_per_hour=m["alarm_rate_per_hour"],
-        )
-    for row in selective:
-        run.row("selective", coverage=row["coverage"], accuracy_covered=row["accuracy_covered"], sick_recall_covered=row["sick_recall_covered"])
-    cal_signals = {
-        "temp": temp,
-        "threshold": tau,
-        "ece_before": ece_before,
-        "ece_after": ece_after,
-        "macro_f1_grouped_cal": cal_m["macro_f1"],
-        "accuracy_grouped_cal": cal_m["accuracy"],
-        "sick_recall_grouped_cal": cal_m["sick_recall"],
-        "false_alarms_per_hour_cal": cal_m["false_alarms_per_hour"],
-        "alarm_rate_per_hour_cal": cal_m["alarm_rate_per_hour"],
-        "coverage80_accuracy": selective[2]["accuracy_covered"],
-    }
+
+    # RQ3: fit temperature and sick threshold on validation only, for node- and date-grouped splits
+    cal_signals = {}
+    results["calibration"] = {}
+    for mode in ("node_grouped", "date_grouped"):
+        lv = np.load(OUT_DIR / f"logits_val_{mode}.npy")
+        yv = np.load(OUT_DIR / f"y_val_{mode}.npy")
+        lt = np.load(OUT_DIR / f"logits_{mode}.npy")
+        yt = np.load(OUT_DIR / f"y_true_{mode}.npy")
+        temp = cal.fit_temperature(lv, yv)
+        prob_val_t = cal.softmax(lv, temp)
+        prob_test_t = cal.softmax(lt, temp)
+        ece_before = cal.ece(cal.softmax(lt, 1.0), yt)
+        ece_after = cal.ece(prob_test_t, yt)
+        target_fpr = 0.02
+        tau = cal.choose_threshold(prob_val_t[:, 1], yv, target_fpr)
+        cal_m = cal.threshold_metrics(prob_test_t[:, 1], yt, tau)
+        cal_m["macro_f1"] = float(f1_score(yt, prob_test_t.argmax(axis=1), average="macro"))
+        cal_m["accuracy"] = float((prob_test_t.argmax(axis=1) == yt).mean())
+        selective = cal.selective_curve(prob_test_t, yt)
+        for tfpr in (0.01, 0.02, 0.05, 0.10):
+            t = cal.choose_threshold(prob_val_t[:, 1], yv, tfpr)
+            m = cal.threshold_metrics(prob_test_t[:, 1], yt, t)
+            run.row("calibration", split=mode, target_fpr=tfpr, tau=t, sick_recall=m["sick_recall"], false_alarms_per_hour=m["false_alarms_per_hour"], alarm_rate_per_hour=m["alarm_rate_per_hour"])
+        for row in selective:
+            run.row("selective", split=mode, coverage=row["coverage"], accuracy_covered=row["accuracy_covered"], sick_recall_covered=row["sick_recall_covered"])
+        suffix = "" if mode == "node_grouped" else "_date"
+        cal_signals.update({
+            f"temp{suffix}": temp,
+            f"threshold{suffix}": tau,
+            f"ece_before{suffix}": ece_before,
+            f"ece_after{suffix}": ece_after,
+            "sick_recall_grouped_cal" if mode == "node_grouped" else "sick_recall_date_cal": cal_m["sick_recall"],
+            "false_alarms_per_hour_cal" if mode == "node_grouped" else "false_alarms_per_hour_date_cal": cal_m["false_alarms_per_hour"],
+            "coverage80_accuracy" if mode == "node_grouped" else "coverage80_accuracy_date": selective[2]["accuracy_covered"],
+        })
+        results["calibration"][mode] = {
+            "temp": temp, "tau": tau, "target_fpr_val": target_fpr,
+            "ece_before": ece_before, "ece_after": ece_after,
+            "test": cal_m, "selective": selective,
+        }
     run.step(2, **cal_signals)
-    results["calibration"] = {
-        "temp": temp,
-        "tau": tau,
-        "target_fpr_val": target_fpr,
-        "ece_before": ece_before,
-        "ece_after": ece_after,
-        "test": cal_m,
-        "selective": selective,
-    }
-    print(json.dumps({"calibration": results["calibration"]}, indent=1), flush=True)
     results["summary"] = final
     results["splits"] = summary
+    results["date_ranges"] = split.get("date_ranges")
     results["config"] = {
-        "seed": SEED,
-        "epochs": EPOCHS,
-        "batch_size": BATCH_SIZE,
-        "lr": LR,
-        "weight_decay": WEIGHT_DECAY,
-        "width": WIDTH,
-        "qat": QAT,
-        "labels": list(LABELS),
+        "seed": SEED, "epochs": EPOCHS, "batch_size": BATCH_SIZE,
+        "lr": LR, "weight_decay": WEIGHT_DECAY, "width": WIDTH, "qat": QAT, "labels": list(LABELS),
     }
     (OUT_DIR / "results.json").write_text(json.dumps(results, indent=1))
     print(json.dumps(final, indent=1), flush=True)

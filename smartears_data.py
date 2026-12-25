@@ -177,8 +177,8 @@ def ensure_features(root: Path | None = None, workers: int = 8, progress_cb=None
     return mm, labels, nodes, dates, info
 
 
-def build_splits(labels: np.ndarray, nodes: np.ndarray, seed: int = 42, fractions: tuple[float, float, float] = (0.7, 0.15, 0.15)) -> dict:
-    """Return {'random': {'train': idx, 'val': idx, 'test': idx}, 'node_grouped': ...}."""
+def build_splits(labels: np.ndarray, nodes: np.ndarray, seed: int = 42, fractions: tuple[float, float, float] = (0.7, 0.15, 0.15), dates: np.ndarray | None = None) -> dict:
+    """Return {'random': ..., 'node_grouped': ..., 'date_grouped': ...}."""
     n = len(labels)
     classes = np.unique(labels)
     rng = np.random.default_rng(seed)
@@ -231,16 +231,37 @@ def build_splits(labels: np.ndarray, nodes: np.ndarray, seed: int = 42, fraction
         node_split[s] = np.where(np.isin(nodes, assigned[s]))[0].astype(np.int64)
     # sort indices for determinism
     node_split = {k: np.sort(v) for k, v in node_split.items()}
-    return {
+
+    # 3) chronological date-disjoint split: earliest days train, later days val/test
+    date_split = {}
+    day_list = []
+    if dates is not None:
+        day_list = sorted(set(dates.tolist()))
+        n_days = len(day_list)
+        bounds = (int(round(fractions[0] * n_days)), int(round((fractions[0] + fractions[1]) * n_days)))
+        date_groups = {
+            "train": set(day_list[: bounds[0]]),
+            "val": set(day_list[bounds[0] : bounds[1]]),
+            "test": set(day_list[bounds[1] :]),
+        }
+        date_split = {s: np.sort(np.where(np.isin(dates, list(day_list_g)))[0].astype(np.int64)) for s, day_list_g in date_groups.items()}
+
+    out = {
         "random": random_split,
         "node_grouped": node_split,
         "nodes": {s: sorted(assigned[s]) for s in ("train", "val", "test")},
     }
+    if date_split:
+        out["date_grouped"] = date_split
+        out["date_ranges"] = {"train": [day_list[0], day_list[bounds[0] - 1]], "val": [day_list[bounds[0]], day_list[bounds[1] - 1]], "test": [day_list[bounds[1]], day_list[-1]]}
+    return out
 
 
 def split_summary(split: dict, labels: np.ndarray, nodes: np.ndarray) -> dict:
     out = {}
-    for name in ("random", "node_grouped"):
+    for name in ("random", "node_grouped", "date_grouped"):
+        if name not in split:
+            continue
         d = {}
         for s in ("train", "val", "test"):
             idx = split[name][s]

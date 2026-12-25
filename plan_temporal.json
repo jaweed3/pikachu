@@ -1,0 +1,7 @@
+{"plan": [
+  {"phase": "preprocess", "of": 6000, "unit": "files"},
+  {"phase": "train_random", "of": 12, "unit": "epochs"},
+  {"phase": "train_node_grouped", "of": 12, "unit": "epochs"},
+  {"phase": "train_date_grouped", "of": 12, "unit": "epochs"},
+  {"phase": "eval", "of": 3, "unit": "splits"}
+]}

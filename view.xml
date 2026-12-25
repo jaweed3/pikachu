@@ -1,37 +1,51 @@
 <signal name="macro_f1_random" label="Macro-F1 (random clip split)" digits="3" better="higher" />
 <signal name="macro_f1_grouped" label="Macro-F1 (node-disjoint)" digits="3" better="higher" />
+<signal name="macro_f1_date" label="Macro-F1 (date-disjoint)" digits="3" better="higher" />
 <signal name="leakage_gap_macro_f1" label="Leakage gap (random - grouped)" digits="3" better="lower" />
+<signal name="date_gap_macro_f1" label="Date shift gap (random - date)" digits="3" better="lower" />
 <signal name="accuracy_random" label="Accuracy (random)" digits="3" better="higher" />
 <signal name="accuracy_grouped" label="Accuracy (node-disjoint)" digits="3" better="higher" />
+<signal name="accuracy_date" label="Accuracy (date-disjoint)" digits="3" better="higher" />
 <signal name="sick_recall_random" label="Sick recall (random)" digits="3" better="higher" />
 <signal name="sick_recall_grouped" label="Sick recall (node-disjoint)" digits="3" better="higher" />
+<signal name="sick_recall_date" label="Sick recall (date-disjoint)" digits="3" better="higher" />
 <signal name="sick_auc_random" label="Sick AUC (random)" digits="3" better="higher" />
 <signal name="sick_auc_grouped" label="Sick AUC (node-disjoint)" digits="3" better="higher" />
-<signal name="false_alarms_per_hour_random" label="False alarms/hour proxy (random)" digits="1" better="lower" />
-<signal name="false_alarms_per_hour_grouped" label="False alarms/hour proxy (grouped)" digits="1" better="lower" />
+<signal name="sick_auc_date" label="Sick AUC (date-disjoint)" digits="3" better="higher" />
+<signal name="false_alarms_per_hour_random" label="False alarms/hour (random)" digits="1" better="lower" />
+<signal name="false_alarms_per_hour_grouped" label="False alarms/hour (node-disjoint)" digits="1" better="lower" />
+<signal name="false_alarms_per_hour_date" label="False alarms/hour (date-disjoint)" digits="1" better="lower" />
 <signal name="params" label="Parameters" digits="0" />
 <signal name="int8_kb_approx" label="Int8 size (KB, approx)" digits="1" better="lower" />
 <signal name="random_val_macro_f1" label="Val macro-F1 (random)" digits="3" better="higher" />
 <signal name="node_grouped_val_macro_f1" label="Val macro-F1 (node-disjoint)" digits="3" better="higher" />
+<signal name="date_grouped_val_macro_f1" label="Val macro-F1 (date-disjoint)" digits="3" better="higher" />
 <signal name="random_val_sick_recall" label="Val sick recall (random)" digits="3" better="higher" />
 <signal name="node_grouped_val_sick_recall" label="Val sick recall (node-disjoint)" digits="3" better="higher" />
+<signal name="date_grouped_val_sick_recall" label="Val sick recall (date-disjoint)" digits="3" better="higher" />
 <signal name="random_loss" label="Train loss (random)" digits="3" better="lower" />
 <signal name="node_grouped_loss" label="Train loss (node-disjoint)" digits="3" better="lower" />
-<signal name="temp" label="Fitted temperature" digits="2" />
-<signal name="threshold" label="Sick alarm threshold" digits="3" />
-<signal name="ece_before" label="ECE before calibration" digits="3" better="lower" />
-<signal name="ece_after" label="ECE after calibration" digits="3" better="lower" />
-<signal name="macro_f1_grouped_cal" label="Macro-F1 calibrated (grouped)" digits="3" better="higher" />
-<signal name="sick_recall_grouped_cal" label="Sick recall calibrated (grouped)" digits="3" better="higher" />
-<signal name="false_alarms_per_hour_cal" label="False alarms/hour calibrated" digits="1" better="lower" />
-<signal name="alarm_rate_per_hour_cal" label="Total alarms/hour calibrated" digits="1" />
-<signal name="coverage80_accuracy" label="Accuracy at 80% coverage" digits="3" better="higher" />
-<view headline="macro_f1_grouped macro_f1_random random_val_macro_f1">
-  <text>Argmax test: grouped {macro_f1_grouped} vs random {macro_f1_random} (gap {leakage_gap_macro_f1}), sick recall {sick_recall_grouped}, {false_alarms_per_hour_grouped} FA/h. Calibrated (T={temp}, tau={threshold}): sick recall {sick_recall_grouped_cal} at {false_alarms_per_hour_cal} FA/h; ECE {ece_before} -&gt; {ece_after}; 80%-coverage accuracy {coverage80_accuracy}.</text>
-  <chart y="random_val_macro_f1 node_grouped_val_macro_f1" x-range="run" />
-  <chart y="macro_f1_random macro_f1_grouped" x-range="run" />
-  <stats of="macro_f1_grouped macro_f1_random leakage_gap_macro_f1 sick_recall_grouped false_alarms_per_hour_grouped sick_recall_grouped_cal false_alarms_per_hour_cal" />
+<signal name="date_grouped_loss" label="Train loss (date-disjoint)" digits="3" better="lower" />
+<signal name="temp" label="Fitted temperature (node)" digits="2" />
+<signal name="threshold" label="Sick threshold (node)" digits="3" />
+<signal name="ece_before" label="ECE before calibration (node)" digits="3" better="lower" />
+<signal name="ece_after" label="ECE after calibration (node)" digits="3" better="lower" />
+<signal name="temp_date" label="Fitted temperature (date)" digits="2" />
+<signal name="threshold_date" label="Sick threshold (date)" digits="3" />
+<signal name="ece_before_date" label="ECE before calibration (date)" digits="3" better="lower" />
+<signal name="ece_after_date" label="ECE after calibration (date)" digits="3" better="lower" />
+<signal name="sick_recall_grouped_cal" label="Sick recall calibrated (node)" digits="3" better="higher" />
+<signal name="false_alarms_per_hour_cal" label="False alarms/hour calibrated (node)" digits="1" better="lower" />
+<signal name="sick_recall_date_cal" label="Sick recall calibrated (date)" digits="3" better="higher" />
+<signal name="false_alarms_per_hour_date_cal" label="False alarms/hour calibrated (date)" digits="1" better="lower" />
+<signal name="coverage80_accuracy" label="Accuracy at 80% coverage (node)" digits="3" better="higher" />
+<signal name="coverage80_accuracy_date" label="Accuracy at 80% coverage (date)" digits="3" better="higher" />
+<view headline="macro_f1_grouped macro_f1_date macro_f1_random random_val_macro_f1">
+  <text>Argmax: random {macro_f1_random}, node-disjoint {macro_f1_grouped}, date-disjoint {macro_f1_date}; sick recall {sick_recall_grouped}/{sick_recall_date}; FA/h {false_alarms_per_hour_grouped}/{false_alarms_per_hour_date}. Calibrated: node {sick_recall_grouped_cal} @{false_alarms_per_hour_cal}/h (ECE {ece_before} -&gt; {ece_after}); date {sick_recall_date_cal} @{false_alarms_per_hour_date_cal}/h.</text>
+  <chart y="random_val_macro_f1 node_grouped_val_macro_f1 date_grouped_val_macro_f1" x-range="run" />
+  <chart y="macro_f1_random macro_f1_grouped macro_f1_date" x-range="run" />
+  <stats of="macro_f1_random macro_f1_grouped macro_f1_date sick_recall_grouped sick_recall_date false_alarms_per_hour_grouped false_alarms_per_hour_date" />
   <table name="per_class" columns="split class_name recall precision f1" />
-  <table name="calibration" columns="target_fpr tau sick_recall false_alarms_per_hour alarm_rate_per_hour" />
-  <table name="selective" columns="coverage accuracy_covered sick_recall_covered" />
+  <table name="calibration" columns="split target_fpr tau sick_recall false_alarms_per_hour alarm_rate_per_hour" />
+  <table name="selective" columns="split coverage accuracy_covered sick_recall_covered" />
 </view>
