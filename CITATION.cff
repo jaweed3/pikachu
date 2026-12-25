@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Leakage-Safe TinyML for Poultry Respiratory Audio"
+type: software
+authors:
+  - family-names: "Mumtaz"
+    given-names: "Fatih Jawwad Al"
+version: "1.0.0"
+date-released: "2026-12-26"
+repository-code: "https://github.com/jaweed3/pikachu"
+keywords:
+  - TinyML
+  - poultry respiratory audio
+  - leakage-safe evaluation
+  - quantization
+  - ESP32-S3
+  - edge AI
