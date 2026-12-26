@@ -19,25 +19,25 @@
 Acoustic monitoring of poultry respiratory disease is a low-cost, non-contact
 alternative to manual inspection, but reported edge-machine-learning accuracy
 may be inflated by random clip-level splits. We audit this claim on SmartEars,
-a public dataset of 6,000 five-second clips from 90 acquisition nodes and
-5,248 recordings across three commercial farms, using a 65,667-parameter
-depthwise-separable log-mel convolutional network. Model family is selected on
-recording-grouped validation only; held-out tests are locked until selection is
-frozen. Random clip-level and recording-grouped test macro-F1 are nearly
-identical (0.8101 vs 0.8110), showing that
-segment-level grouping is not the main inflation source. Repeated node-grouped
-five-fold cross-validation (10 partitions) instead yields 0.683 $\pm$
-0.078 macro-F1, a gap of 0.127
-(95\% CI [0.078, 0.176])
-with wide node-level dispersion. Raw chronological date-disjoint evaluation
-drops to 0.3222 macro-F1; matching class priors and training
-size within strict day blocks recovers 0.4690 and
-0.5354, isolating a residual temporal gap. A 251,139-
-parameter baseline gains only 0.02--0.03 macro-F1 on clip-level splits. A
-92.8~KB int8 TFLite variant runs in 1545.4~ms per five-second
-window on ESP32-S3-Sense (3.24~ms on
-Raspberry Pi 5), while alarm calibration cannot recover Sick recall under
-shift.
+6,000 five-second clips from 90 acquisition nodes and 5,248 recordings across
+three commercial farms, using a 65,667-parameter int8-QAT log-mel convolutional
+network (92.8~KB TFLite). Under an explicit int8 $\le$100~KB selection rule,
+the model family is chosen on recording-grouped validation only and test
+partitions are locked. Random clip-level and recording-grouped macro-F1 are
+0.8059 and 0.8081 (seed 42), while false alarms
+are 46.4 $\pm$
+11.4 and
+70.0 $\pm$
+6.2 per hour over three seeds.
+Repeated node-grouped five-fold cross-validation (10 partitions) yields
+0.677 $\pm$ 0.076 macro-F1 and
+a random-minus-node gap of 0.129 (Nadeau--Bengio 95\% CI
+[0.039, 0.219]). Raw chronological
+evaluation gives 0.5049 macro-F1; matching class priors and
+training size recovers 0.4887 and 0.5251.
+Threshold calibration cannot recover Sick recall under node or date shift.
+The int8 model runs in 1545.4~ms per window on ESP32-S3-Sense
+(3.2~ms on Raspberry Pi 5).
 \end{abstract}
 
 \keywords{TinyML, poultry respiratory audio, leakage-safe evaluation, grouped cross-validation, calibration, ESP32-S3}
@@ -52,112 +52,103 @@ non-contact monitoring \cite{sattar2026,huang2025}. Two recent studies
 illustrate the gap between headline accuracy and deployability. An ESP32-S3
 TinyML device reported 90.58\% test accuracy and 0.98 unhealthy F1 on the
 346-file Poultry Vocalization Signal Dataset, but split 8,130 augmented
-segments randomly by segment \cite{itegam2026}, so segments from one
+segments randomly by segment \cite{itegam2026}, so segments from a single
 recording enter both training and test. A multi-teacher distillation study
 reported 96.67\% accuracy under ``bird- and session-isolated'' GroupKFold on
 the same public dataset \cite{andric2026}, whose release provides no bird or
 session identifiers; its 4,403~mJ per inference was measured on standard
 hardware rather than a microcontroller. SmartEars-Lite showed that moving from
-file-level to node-disjoint splits on SmartEars lowers RegNetY-400MF macro-F1
-from 0.8439 to 0.7558 and implies about 58\% more missed sick clips and 65\%
-more false alerts \cite{juarto2026}.
+file-level to node-disjoint splits lowers RegNetY-400MF macro-F1 from 0.8439 to
+0.7558 and implies about 58\% more missed sick clips and 65\% more false
+alerts \cite{juarto2026}.
 
-A further problem is that model families are often compared on a held-out test
-set, which is itself a form of selection leakage. This paper addresses both
-issues with a protocol in which (i) the model family is chosen on validation
-only, (ii) recording-, node-, and date-grouped evaluation are separated so the
-source of any inflation can be attributed, (iii) node variability is estimated
-by repeated grouped cross-validation with confidence intervals, and (iv) alarm
-calibration and ESP32-S3-Sense / Raspberry Pi 5 deployment are measured on the
-frozen model.
+A second, less discussed problem is that model families are often compared on
+a held-out test set, which is itself selection leakage. This paper addresses
+both issues with a protocol in which (i) the int8-deployable model family is
+chosen on validation only, (ii) recording-, node-, and date-grouped evaluation
+are separated so the source of any optimism can be attributed, (iii) node
+variability is estimated by repeated grouped cross-validation with
+Nadeau--Bengio corrected intervals, and (iv) calibration and real
+ESP32-S3-Sense / Raspberry Pi 5 measurements are obtained on that same model.
 
 \section{Materials and methods}
 \subsection{Dataset and filename-parser audit}
-SmartEars v2 (Mendeley \texttt{dy6gtvt4mk.2}, CC BY 4.0) contains 6,000
-five-second mono WAV clips balanced across Healthy, Sick and None (no chicken
-sound), recorded November 2023--December 2024 on three commercial farms in
-Hebei, China \cite{huang2025,huang2025data}. Filenames follow
+SmartEars (Computers and Electronics in Agriculture, 2026; Mendeley Data V2,
+CC BY 4.0) contains 6,000 five-second mono WAV clips balanced across Healthy,
+Sick and None (no chicken sound), recorded November 2023--December 2024 on
+three commercial farms in Hebei, China \cite{huang2025}. Filenames follow
 \texttt{rpiXXXX-YYYYMMDDHHMMSS.wav} or
 \texttt{rpiXXXX-YYYYMMDDHHMMSS-N.wav}, where the optional integer indexes a
-segment of the same recording. A naive parser assigns the 2,644 suffixed files
-to a single ``unknown'' node; our corrected \texttt{manifest\_v2.json}
-recovers 90 nodes and 5,248 recording groups. Public poultry audio contains no
-battery-cage layer respiratory recordings; the Zenodo 10433023 laying-hen
-stress dataset (52 Super Nick birds, 42~h, three group cages) is used only for
-a baseline-controlled transfer check \cite{neethirajan2023,neethirajan2023zenodo}.
+segment of the same recording. A naive two-field parser assigns the 2,644
+suffixed files to a single ``unknown'' node; our corrected
+\texttt{manifest\_v2.json} recovers 90 nodes and 5,248
+recording groups. PVSDEDD \cite{adebayo2023} and the Zenodo 10433023
+laying-hen stress dataset \cite{neethirajan2023zenodo} provide public
+comparison points; no public battery-cage laying-hen respiratory audio exists.
 
-\subsection{Evaluation protocols}
-Four protocols are evaluated on the same feature tensor:
+\subsection{Related work}
+Poultry vocalization classification has been studied with Burn-Layer CNNs
+\cite{bigdata2024}, magnitude/phase feature fusion \cite{tase2025},
+YOLO+LSTM health diagnosis \cite{icasi2024}, and random-forest/SVM vocal
+patterns that explicitly acknowledge same-recording leakage \cite{atech2026}.
+Server-side models such as Bandelet--AST--BiGRU reach 93.56\% on SmartEars
+\cite{bandelet2026}, and multi-domain heat-stress classifiers target layer
+vocalizations \cite{heatstress2026}. TinyML and edge work includes the
+ESP32-S3 device above \cite{itegam2026}, a Syntiant NDP101 board carrying an
+Expression of Concern \cite{plos2025}, lightweight non-MCU models for caged
+layer panic stress (Light-TDNN) and chicken sound recognition with
+distillation (CSLTSM-Net) \cite{lighttdnn2026,csltsm2025}, and
+veterinary-assisted acoustic monitoring frameworks \cite{sensors2025b}.
+Reviews consistently flag dataset standardisation, inconsistent validation
+protocols and cost-effective edge deployment as open problems
+\cite{sensors2025,front2026}.
+
+\subsection{Frontend and evaluation protocols}
+WAVs are resampled to 16~kHz and converted to 64-bin log-mel spectrograms
+(1,024-point FFT, 256-sample hop, 50--8,000~Hz, per-clip z-normalisation;
+$64\times313$ per clip). Metrics are macro-F1, per-class recall, Sick-vs-rest
+AUC and a false-alarm proxy: the non-Sick false-positive rate multiplied by
+720 five-second clips per hour. Five protocols
+share the same feature tensor:
 \begin{enumerate}
-\item \textbf{Random clip-level (leaky reference):} stratified 70/15/15 by
-  clip; nodes, recordings and dates overlap across splits.
-\item \textbf{Recording-grouped:} all segments sharing
-  \texttt{rpiXXXX-YYYYMMDDHHMMSS} are kept in one partition; 70/15/15 by
+\item \textbf{Random clip-level (leaky reference):} stratified 70/15/15 by clip.
+\item \textbf{Recording-grouped:} all \texttt{-N} segments sharing a
+  \texttt{rpiXXXX-YYYYMMDDHHMMSS} base are kept together; 70/15/15 by
   recording with class balance.
 \item \textbf{Node-grouped:} repeated five-fold cross-validation over 90
   nodes (two repeats, 10 partitions); no node appears in two splits of a
-  partition. Results are reported as mean $\pm$ SD and 95\% CI across
-  partitions.
-\item \textbf{Date-grouped:} chronological day blocks (train/val/test),
-  reported together with per-split class counts because class priors differ.
-  Two additionally matched chronological protocols use strict day ordering with
-  balanced class priors: \texttt{date\_balanced}
+  partition.
+\item \textbf{Date-grouped (raw):} chronological day blocks
+  (20231116--20240713 /
+  20240715--20240930 /
+  20241004--20241210).
+\item \textbf{Date-matched:} strict day-ordered protocols with balanced
+  class priors: \texttt{date\_balanced}
   (2700/
   900/
-  900 clips) and
-  \texttt{date\_size\_balanced}, which also matches the 4,200-clip
-  training size (4200/
+  900) and \texttt{date\_size\_balanced},
+  which also matches the 4,200-clip training size
+  (4200/
   213/
   900).
 \end{enumerate}
-WAVs are resampled to 16~kHz and converted to 64-bin log-mel spectrograms
-(1,024-point FFT, 256-sample hop, 50--8,000~Hz, per-clip z-normalisation;
-$64\times313$ per five-second clip). Metrics are macro-F1, per-class recall,
-Sick-vs-rest AUC and a false-alarm proxy: the non-Sick false-positive rate
-multiplied by 720 five-second clips per hour. All probabilities are z-normalised
-log-mel features; no audio preprocessing is performed on the MCU.
 
-\subsection{Validation-only model selection and frozen evaluation}
-Five candidates are trained on the recording-grouped training split and ranked
-strictly by validation macro-F1; test partitions are never consulted during
-selection (Table~\ref{tab:selection}). The winning family is then frozen and
-evaluated once per protocol, plus a 251,139-parameter width-96 float baseline
-to test for underfitting. Code supporting the complete pipeline is archived at
-\url{https://github.com/jaweed3/pikachu} and Zenodo \cite{mumtaz2026zenodo}.
-
-\subsection{Calibration and deployment variant}
-For each protocol, temperature $T$ is fitted by minimising validation NLL on a
-grid $[0.5,4.0]$, and a Sick threshold $\tau$ is chosen on validation to
-maximise Sick recall subject to a non-Sick false-positive rate $\le f$ for
-$f\in\{1\%,2\%,5\%,10\%\}$. Expected calibration error (10 bins) and a
-confidence coverage--accuracy curve are computed on the test partition.
-The compact int8 TFLite deployment variant uses straight-through-estimator
-QAT (per-channel symmetric int8 weights, per-tensor symmetric int8 activations)
-and 512 representative training clips; it is evaluated as a separate
-deployment artifact rather than claimed as the validation-selected model.
+\subsection{Validation-only selection and calibration}
+Candidates are depthwise-separable CNNs with simulated int8 QAT
+(straight-through-estimator fake quantisation: per-channel symmetric int8
+weights, per-tensor symmetric int8 activations). The selection rule---int8
+deployable ($\le$100~KB), highest validation macro-F1 on recording-grouped
+development data, test locked---was formalised after initial exploration and
+is stated explicitly here to avoid post-hoc selection on test. The frozen
+model is evaluated once per protocol. For calibration, temperature $T$ is
+fitted by minimising validation NLL on $[0.5,4.0]$, and a Sick threshold
+$\tau$ maximises validation Sick recall subject to non-Sick FPR $\le f$ for
+$f\in\{1\%,2\%,5\%,10\%\}$. For the 10 node partitions, calibration is fitted
+per fold and aggregated with Nadeau--Bengio corrected intervals.
 
 \section{Results}
-\subsection{Validation-only selection}
-\begin{table*}[t]\centering\caption{Model family selection on recording-grouped validation only; test locked.}\label{tab:selection}
-\begin{tabular}{lrrrr}\toprule Candidate & Val macro-F1 & Val Sick recall & Params & Epoch \\ \midrule
-\texttt{width24\_qat} & 0.7960 & 0.7967 & 17,859 & 10 \\
-\textbf{\texttt{width48\_float}} & 0.8175 & 0.8200 & 65,667 & 12 \\
-\texttt{width48\_qat} & 0.8123 & 0.8100 & 65,667 & 11 \\
-\texttt{width48\_qat\_spec} & 0.8007 & 0.8333 & 65,667 & 12 \\
-\texttt{width96\_float\_big} & 0.8349 & 0.8200 & 251,139 & 12 \\
-\bottomrule\end{tabular}\end{table*}
-
-The selected model is \texttt{width48\_float} with validation macro-F1
-0.8175. Simulated QAT at the same width scores
-0.8123 on validation
-(0.0052
-lower than float), and SpecAugment scores
-0.8007. We therefore do
-not claim that QAT or SpecAugment improves accuracy; QAT is retained only as
-the int8 deployment variant.
-
-\subsection{Protocol comparison and source of leakage}
-\begin{table*}[t]\centering\caption{Compact student architecture (auto-generated; parameters include BatchNorm $\gamma,\beta$).}\label{tab:arch}
+\subsection{Selection and architecture}
+\begin{table*}[t]\centering\caption{Compact int8-QAT student architecture (parameters include BatchNorm $\gamma,\beta$).}\label{tab:arch}
 \begin{tabular}{lcc}\toprule Stage & Output (F,T,C) & Parameters \\ \midrule
 stem & $32\times156\times48$ & 528 \\
 b1 & $16\times78\times96$ & 5,328 \\
@@ -165,271 +156,277 @@ b2 & $8\times39\times192$ & 19,872 \\
 b3 & $8\times39\times192$ & 39,360 \\
 head & $3$ & 579 \\
 \midrule Total & & 65,667 \\ \bottomrule\end{tabular}\end{table*}
-\begin{table*}[t]\centering\caption{Clip counts and class balance per split (auto-generated).}\label{tab:splits}
-\begin{tabular}{llrrr}\toprule Split & Part & Healthy & Sick & None \\ \midrule
-random\_clip & train & 1400 & 1400 & 1400 \\
-random\_clip & val & 300 & 300 & 300 \\
-random\_clip & test & 300 & 300 & 300 \\
+\begin{table*}[t]\centering\caption{Validation-only selection among int8-deployable ($\le$100 KB) candidates; rule: int8-deployable (<=100 KB), max validation macro-F1 on recording-grouped dev; test locked; formalised after initial exploration. Test locked.}\label{tab:selection}
+\begin{tabular}{lrrrr}\toprule Candidate & Val macro-F1 & Val Sick recall & Params & Epoch \\ \midrule
+\texttt{width24\_qat} & 0.7926 & 0.8267 & 17,859 & 12 \\
+\textbf{\texttt{width48\_qat}} & 0.8178 & 0.8167 & 65,667 & 11 \\
+\texttt{width48\_qat\_spec} & 0.8061 & 0.7900 & 65,667 & 10 \\
+\bottomrule\end{tabular}\end{table*}
+The int8 rule selects \texttt{width48\_qat} with validation macro-F1
+0.8178; \texttt{width24\_qat} scores
+0.7926 and
+\texttt{width48\_qat\_spec} scores
+0.8061. A 251,139-parameter
+float width-96 baseline is reported separately as an underfitting check, not as
+a $\le$100~KB candidate.
+
+\subsection{Split distributions and protocol comparison}
+\begin{table*}[t]\centering\caption{Clip counts and class balance per split (day ranges are inclusive YYYYMMDD).}\label{tab:splits}
+\begin{tabular}{llrrrr}\toprule Protocol & Part & Healthy & Sick & None & Date range \\ \midrule
+random\_clip & train & 1400 & 1400 & 1400 & -- \\
+random\_clip & val & 300 & 300 & 300 & -- \\
+random\_clip & test & 300 & 300 & 300 & -- \\
 \midrule
-recording\_grouped & train & 1400 & 1400 & 1400 \\
-recording\_grouped & val & 300 & 300 & 300 \\
-recording\_grouped & test & 300 & 300 & 300 \\
+recording\_grouped & train & 1400 & 1400 & 1400 & -- \\
+recording\_grouped & val & 300 & 300 & 300 & -- \\
+recording\_grouped & test & 300 & 300 & 300 & -- \\
 \midrule
-date\_grouped & train & 1813 & 1709 & 1638 \\
-date\_grouped & val & 138 & 156 & 93 \\
-date\_grouped & test & 49 & 135 & 269 \\
+date\_grouped & train & 1813 & 1709 & 1638 & 20231116--20240713 \\
+date\_grouped & val & 138 & 156 & 93 & 20240715--20240930 \\
+date\_grouped & test & 49 & 135 & 269 & 20241004--20241210 \\
 \midrule
-date\_balanced & train & 900 & 900 & 900 \\
-date\_balanced & val & 300 & 300 & 300 \\
-date\_balanced & test & 300 & 300 & 300 \\
+date\_balanced & train & 900 & 900 & 900 & 20231116--20240402 \\
+date\_balanced & val & 300 & 300 & 300 & 20240403--20240610 \\
+date\_balanced & test & 300 & 300 & 300 & 20240612--20241210 \\
 \midrule
-date\_size\_balanced & train & 1400 & 1400 & 1400 \\
-date\_size\_balanced & val & 71 & 71 & 71 \\
-date\_size\_balanced & test & 300 & 300 & 300 \\
+date\_size\_balanced & train & 1400 & 1400 & 1400 & 20231116--20240402 \\
+date\_size\_balanced & val & 71 & 71 & 71 & 20240403--20240610 \\
+date\_size\_balanced & test & 300 & 300 & 300 & 20240612--20241210 \\
 \midrule
 \bottomrule\end{tabular}\end{table*}
-\begin{table*}[t]\centering\caption{Frozen selected model and large baseline across protocols (single seed 42; node k-fold = mean over 10 partitions).}\label{tab:protocols}
+\begin{table*}[t]\centering\caption{Primary int8-QAT model and large float baseline across protocols (seed 42; node = mean of 10 partitions with Nadeau--Bengio CI).}\label{tab:protocols}
 \begin{tabular}{llrrrr}\toprule Model & Protocol & Macro-F1 & Sick recall & Sick AUC & FA/h \\ \midrule
-\texttt{width48\_float} & random clip & 0.8101 & 0.8100 & 0.9575 & 34.8 \\
-\texttt{width48\_float} & recording-grouped & 0.8110 & 0.8433 & 0.9407 & 74.4 \\
-\texttt{width48\_float} & node 10-partition mean & 0.6831 & 0.8091 & 0.8723 & 150.0 \\
-\texttt{width48\_float} & date-grouped (raw) & 0.3222 & 0.1778 & 0.7059 & 49.8 \\
-\texttt{width48\_float} & date-balanced (priors) & 0.4690 & 0.3833 & 0.6311 & 142.8 \\
-\texttt{width48\_float} & date size+priors matched & 0.5354 & 0.3900 & 0.6832 & 124.8 \\
-width96 float & random clip & 0.8325 & 0.8667 & 0.9664 & 45.6 \\
-width96 float & recording-grouped & 0.8413 & 0.8633 & 0.9547 & 45.6 \\
-width96 float & date-grouped (raw) & 0.5537 & 0.4815 & 0.8061 & 72.5 \\
-width96 float & date-balanced (priors) & 0.4956 & 0.4733 & 0.6627 & 196.8 \\
-width96 float & date size+priors matched & 0.5391 & 0.5767 & 0.7181 & 218.4 \\
+\texttt{width48\_qat} & random\_clip & 0.8059 & 0.7700 & 0.9553 & 34.8 \\
+\texttt{width48\_qat} & recording\_grouped & 0.8081 & 0.8567 & 0.9386 & 76.8 \\
+\texttt{width48\_qat} & date\_grouped & 0.5049 & 0.3333 & 0.7665 & 54.3 \\
+\texttt{width48\_qat} & date\_balanced & 0.4887 & 0.4833 & 0.6394 & 180.0 \\
+\texttt{width48\_qat} & date\_size\_balanced & 0.5251 & 0.3767 & 0.6676 & 120.0 \\
+\texttt{width48\_qat} & node k-fold (10) & 0.6766 & 0.8189 & 0.8721 & 155.5 \\
+width96 float & random\_clip & 0.8325 & 0.8667 & 0.9664 & 45.6 \\
+width96 float & recording\_grouped & 0.8413 & 0.8633 & 0.9547 & 45.6 \\
+width96 float & date\_size\_balanced & 0.5391 & 0.5767 & 0.7181 & 218.4 \\
+width96 float & node k-fold (5) & 0.6994 & 0.7802 & -- & -- \\
 \bottomrule\end{tabular}\end{table*}
-
-Random clip-level and recording-grouped macro-F1 differ by only
--0.0009 (0.8101 vs
-0.8110), demonstrating that grouping the suffixed segments of
-the same recording removes essentially none of the optimism in this dataset.
-In contrast, node-grouped evaluation over 10 partitions gives
-0.683 $\pm$ 0.078 macro-F1
-(95\% CI [0.635, 0.732])
-and a random-minus-node gap of 0.127
-(95\% CI [0.078,
-0.176]). The standard deviation across
-node partitions (0.078) is larger than the across-seed
-variation reported in earlier drafts; the gap is strongly positive but its
-magnitude depends on which nodes are held out. Sick-class recall remains high
-under node grouping (0.809 $\pm$
-0.060), whereas false alarms rise from
-34.8 to
-150.0 per hour
-(SD 63.4).
-
-The larger width-96 baseline reaches 0.8325 on random,
-0.8413 on recording-grouped and
-0.5537 on date-grouped splits, and
-0.699 $\pm$ 0.089
-on the first five node partitions---an improvement of roughly 0.02--0.03, so
-the small model is not severely underfit by comparison. Random-split accuracy
-is 0.8100 (large baseline 0.8322), lower
-than the 96.03\% accuracy reported by the original SmartEars study
-\cite{huang2025}, which used a larger RegNet with a different protocol and
-non-grouped test data.
-
-The raw date-disjoint protocol yields 0.3222 macro-F1 for the
-selected model and 0.5537 for the large baseline. It is
-confounded: training uses 5160 clips,
-while the latest-day test split has a skewed class distribution
-(Healthy 49, Sick
-135, None
-269). Matching class priors
-within strict day blocks raises macro-F1 to 0.4690
-(selected) / 0.4956 (large),
-and also matching the 4,200-clip training size gives
-0.5354 / 0.5391.
-Thus roughly 0.15--0.21 of the raw date collapse is attributable to class-prior
-and training-size differences, while a residual temporal gap of
-0.275 macro-F1 remains after both
-confounds are removed.
-
-\begin{figure}[t]
+\begin{table*}[t]\centering\caption{Repeated node-grouped 5-fold $\times$2 (10 partitions, non-independent): Nadeau--Bengio corrected mean, SD and 95\% CI.}\label{tab:nodekfold}
+\begin{tabular}{llrrr}\toprule Quantity & Mean & SD & NB 95\% CI & Factor \\ \midrule
+Node macro-F1 & 0.6766 & 0.0760 & [0.5864, 0.7668] & 0.52 \\
+Node Sick recall & 0.8189 & 0.0703 & [0.7354, 0.9024] & 0.52 \\
+Node FA/h & 155.5 & 57.7 & [87.0, 224.0] & 0.52 \\
+Random $-$ node gap & 0.1293 & 0.0760 & [0.0391, 0.2195] & 0.52 \\
+Recording $-$ node gap & 0.1315 & 0.0760 & [0.0413, 0.2217] & 0.52 \\
+Random $-$ recording gap (single seed) & -0.0022 & -- & -- & -- \\
+\bottomrule\end{tabular}\end{table*}
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth]{figs/protocol_comparison.pdf}
-\caption{Protocol comparison for the validation-selected model (single seed
-42; node k-fold shows mean $\pm$ SD over 10 partitions). Bars start at zero.
-Grouping segments of the same recording does not close the gap; holding out
-nodes does, with substantial dispersion.}
+\caption{Primary int8 model across protocols (seed 42; node k-fold shows mean
+$\pm$ SD over 10 partitions with Nadeau--Bengio CI). Bars start at zero.}
 \label{fig:protocols}
 \end{figure}
-
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth]{figs/validation_curves.pdf}
 \caption{Validation macro-F1 on recording-grouped development data during
-model selection ($x$ counts optimizer epochs, single seed 42).}
+int8 selection ($x$ counts optimizer epochs, seed 42).}
 \label{fig:curves}
 \end{figure}
 
-\subsection{Node-grouped uncertainty}
-\begin{table*}[t]\centering\caption{Repeated node-grouped 5-fold $\times$2 (10 partitions) and leakage gaps with 95\% CI.}\label{tab:nodekfold}
-\begin{tabular}{llrr}\toprule Quantity & Mean / value & SD & 95\% CI \\ \midrule
-Node k-fold macro-F1 & 0.6831 & 0.0784 & [0.6345, 0.7317] \\
-Node k-fold Sick recall & 0.8091 & 0.0599 & [0.7720, 0.8462] \\
-Node k-fold FA/h & 150.0 & 63.4 & [110.7, 189.3] \\
-Random $-$ node k-fold macro-F1 & 0.1270 & -- & [0.0784, 0.1756] \\
-Random $-$ recording-grouped macro-F1 & -0.0009 & -- & -- \\
+On clip-level and recording-grouped splits (seed 42), macro-F1 is
+0.8059 and 0.8081 (difference
+-0.0022), while the false-alarm proxy is
+34.8 and
+76.8. Across three seeds, random and
+recording-grouped false alarms are 46.4
+$\pm$ 11.4 and
+70.0 $\pm$
+6.2 per hour, respectively:
+macro-F1 is similar but alarm rate is not, so grouping same-recording segments
+does not by itself resolve operational reliability (Table~\ref{tab:seeds}).
+\begin{table*}[t]\centering\caption{Three-seed variability (seeds 42, 142, 242) of the primary int8 model on random and recording-grouped splits.}\label{tab:seeds}
+\begin{tabular}{lrrr}\toprule Protocol & Macro-F1 (mean $\pm$ SD) & FA/h (mean $\pm$ SD) & FA/h values \\ \midrule
+random\_clip & 0.8164 $\pm$ 0.0091 & 46.4 $\pm$ 11.4 & 34.8, 46.8, 57.6 \\
+recording\_grouped & 0.8129 $\pm$ 0.0043 & 70.0 $\pm$ 6.2 & 76.8, 68.4, 64.8 \\
 \bottomrule\end{tabular}\end{table*}
 
-\subsection{Alarm calibration and coverage}
-\begin{table*}[t]\centering\caption{Calibration and threshold operating points fitted on validation of each protocol (same data as Figure~\ref{fig:tradeoff}).}\label{tab:cal}
-\begin{tabular}{llrrrr}\toprule Protocol & Val FPR & $\tau$ & Sick recall & FA/h & ECE before $\to$ after \\ \midrule
-recording\_grouped & 1\% & 0.920 & 0.4300 & 7.2 & 0.017 $\to$ 0.017 \\
-recording\_grouped & 2\% & 0.875 & 0.5233 & 8.4 &  \\
-recording\_grouped & 5\% & 0.585 & 0.7767 & 49.2 &  \\
-recording\_grouped & 10\% & 0.370 & 0.8633 & 90.0 &  \\
+Node-grouped evaluation over 10 partitions gives macro-F1
+0.677 $\pm$ 0.076 (NB 95\% CI
+[0.586, 0.767])
+and a random-minus-node gap of 0.129 (NB 95\% CI
+[0.039, 0.219]); the positive gap
+persists under the non-independence correction. Sick AUC under node grouping is
+0.872 (NB CI
+[0.802, 0.942]).
+The width-96 baseline reaches 0.8325 on random,
+0.8413 on recording-grouped, and
+0.5391 on date size+priors matched splits, so the compact
+model is not severely underfit on clip-level data.
+
+Raw date-disjoint evaluation gives 0.5049 macro-F1 (large
+baseline 0.5537); matching class priors
+and training size raises this to 0.4887 and
+0.5251 for the primary model and
+0.4956 /
+0.5391 for the large baseline. Thus class-prior and
+training-size differences explain part of the raw date collapse, but a residual
+temporal gap of 0.281 macro-F1 remains,
+and model size matters substantially on raw date shift
+(0.5537 vs 0.5049).
+
+\subsection{Alarm calibration and selective prediction}
+\begin{table*}[t]\centering\caption{Threshold operating points fitted on validation only (same data as Figure~\ref{fig:tradeoff}); node row aggregates 10-fold calibration with NB CI.}\label{tab:cal}
+\begin{tabular}{llrrrr}\toprule Regime & Val FPR & $\tau$ & Sick recall & FA/h & ECE before $\to$ after \\ \midrule
+recording\_grouped & 1\% & 0.920 & 0.4333 & 9.6 & 0.023 $\to$ 0.023 \\
+recording\_grouped & 2\% & 0.840 & 0.6033 & 19.2 &  \\
+recording\_grouped & 5\% & 0.655 & 0.7733 & 46.8 &  \\
+recording\_grouped & 10\% & 0.390 & 0.8700 & 93.6 &  \\
 \midrule
-date\_grouped & 1\% & 0.515 & 0.0296 & 27.2 & 0.283 $\to$ 0.062 \\
-date\_grouped & 2\% & 0.505 & 0.0444 & 29.4 &  \\
-date\_grouped & 5\% & 0.500 & 0.0444 & 29.4 &  \\
-date\_grouped & 10\% & 0.460 & 0.0741 & 38.5 &  \\
+date\_grouped & 1\% & 0.690 & 0.0296 & 20.4 & 0.193 $\to$ 0.155 \\
+date\_grouped & 2\% & 0.680 & 0.0370 & 24.9 &  \\
+date\_grouped & 5\% & 0.640 & 0.0667 & 27.2 &  \\
+date\_grouped & 10\% & 0.595 & 0.0963 & 34.0 &  \\
 \midrule
+date\_size\_balanced & 1\% & 0.730 & 0.2167 & 61.2 & 0.226 $\to$ 0.207 \\
+date\_size\_balanced & 2\% & 0.720 & 0.2267 & 61.2 &  \\
+date\_size\_balanced & 5\% & 0.405 & 0.3933 & 128.4 &  \\
+date\_size\_balanced & 10\% & 0.290 & 0.4833 & 175.2 &  \\
+\midrule
+node k-fold & 1\% & -- & 0.1756 [-0.0212, 0.3725] & 10.1 [0.1, 20.1] & -- \\
+node k-fold & 2\% & -- & 0.2251 [0.0016, 0.4486] & 15.9 [5.2, 26.5] & -- \\
+node k-fold & 5\% & -- & 0.3768 [0.1506, 0.6031] & 30.5 [18.1, 42.9] & -- \\
+node k-fold & 10\% & -- & 0.5794 [0.4073, 0.7516] & 67.3 [42.4, 92.2] & -- \\
 \bottomrule\end{tabular}\end{table*}
 \begin{table*}[t]\centering\caption{Selective prediction coverage--accuracy (same data as Figure~\ref{fig:coverage}).}\label{tab:selective}
-\begin{tabular}{lrrr}\toprule Protocol & Coverage & Accuracy (covered) & Sick recall (covered) \\ \midrule
-recording\_grouped & 50.0\% & 0.9511 & 0.9583 \\
-recording\_grouped & 70.0\% & 0.9032 & 0.9231 \\
-recording\_grouped & 80.0\% & 0.8819 & 0.8916 \\
-recording\_grouped & 90.0\% & 0.8494 & 0.8778 \\
-date\_grouped & 50.0\% & 0.3584 & 0.2727 \\
-date\_grouped & 70.0\% & 0.3754 & 0.2029 \\
-date\_grouped & 80.0\% & 0.3785 & 0.2105 \\
-date\_grouped & 90.0\% & 0.3701 & 0.1864 \\
+\begin{tabular}{llrrr}\toprule Regime & Coverage & Accuracy (covered) & Sick recall (covered) \\ \midrule
+recording\_grouped & 50.0\% & 0.9444 & 0.9711 \\
+recording\_grouped & 70.0\% & 0.8952 & 0.9107 \\
+recording\_grouped & 80.0\% & 0.8736 & 0.8968 \\
+recording\_grouped & 90.0\% & 0.8420 & 0.8881 \\
+date\_grouped & 50.0\% & 0.6947 & 0.4655 \\
+date\_grouped & 70.0\% & 0.6909 & 0.4235 \\
+date\_grouped & 80.0\% & 0.6768 & 0.3939 \\
+date\_grouped & 90.0\% & 0.6446 & 0.3684 \\
 \bottomrule\end{tabular}\end{table*}
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth]{figs/alarm_tradeoff.pdf}
-\caption{Threshold operating curves generated from the same results file as
-Table~\ref{tab:cal}; points left-to-right correspond to validation FPR
-targets 1\%, 2\%, 5\%, 10\%. Dashed line: argmax Sick recall on
-recording-grouped test (0.8433 at
-74.4 FA/h).}
+\caption{Validation-fitted threshold operating curves for recording-grouped,
+raw date, and node k-fold (10 folds with NB CI), generated from the same
+results file as Table~\ref{tab:cal}; left-to-right points are 1\%, 2\%, 5\%,
+10\% validation FPR targets. Dashed line: argmax Sick recall on
+recording-grouped test (0.8567).}
 \label{fig:tradeoff}
 \end{figure}
-\begin{figure}[t]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth]{figs/coverage_accuracy.pdf}
-\caption{Selective prediction coverage--accuracy curves, generated from the
-same results file as Table~\ref{tab:selective}.}
+\caption{Selective prediction coverage--accuracy curves from the same results
+file as Table~\ref{tab:selective}.}
 \label{fig:coverage}
 \end{figure}
 
-Under recording-grouped shift, temperature scaling selects
-$T=1.00$, changing ECE from 0.017 to
-0.017; at a 2\% validation FPR target, Sick recall is
-0.5233 at
-8.4 false alarms/hour. Under
-date shift, $T=4.00$ improves ECE from
-0.283 to 0.062, yet Sick recall
-collapses to 0.0444 at
-29.4 alarms/hour because the
-ranking itself degrades. Selective prediction is more informative on
-recording-grouped shift: at 50\% coverage, accuracy on covered clips is
-0.9511 and Sick recall is
-0.9583; on date shift the same coverage gives
-only 0.3584 accuracy.
+Under recording-grouped shift, $T=1.00$ changes ECE from
+0.023 to 0.023; at a 2\% validation
+FPR target Sick recall is 0.6033 at
+19.2 alarms/hour. Under node
+k-fold calibration, the same target yields Sick recall
+0.2251 (NB 95\% CI
+[0.0016,
+0.4486]) at
+15.9 alarms/hour. Under
+raw date shift, $T=4.00$ improves ECE from
+0.193 to 0.155, but at 2\% FPR
+Sick recall is only 0.0370. At 50\%
+coverage, recording-grouped accuracy is 0.9444 while
+raw-date accuracy is 0.6947.
 
-\subsection{Deployment measurement}
-An int8 TFLite variant of the width-48 QAT model (95,016 bytes / 92.8~KB,
-input \texttt{int8} $[1,64,313,1]$, scale 0.034536,
-zero point -16) was compiled with TFLite Micro
-and ESP-NN assembly kernels \cite{tflm,espnnesptf} on ESP32-S3-Sense
-(PlatformIO \texttt{espressif32} 9.0.0, \texttt{ESP\_TF} 2.1.2,
-\texttt{qio\_opi} PSRAM), and benchmarked on Raspberry Pi 5 with
-\texttt{ai-edge-litert}.
-\begin{table*}[t]\centering\caption{Measured deployment footprint and latency per 5-second window. ESP32 latency excludes the log-mel frontend and was tested on 3 windows.}\label{tab:deploy}
+\subsection{Deployment and transfer baseline check}
+\begin{table*}[t]\centering\caption{Measured deployment footprint and latency per 5-second window; ESP32 inference covers 3 precomputed quantized log-mel windows, no on-device frontend or energy.}\label{tab:deploy}
 \begin{tabular}{lcc}\toprule Platform & Footprint & Latency per window \\ \midrule
-TFLite int8 artifact & 95,016 B (92.8 KB) & -- \\
+int8 TFLite artifact & 95,016 B (92.8 KB) & -- \\
 Desktop x86\_64 & -- & 1.4 / 2.0 ms \\
-Raspberry Pi 5 (ARM64) & peak RSS 196.1 MB & 3.2 / 3.3 ms \\
-ESP32-S3-Sense & 506 KB flash, 23 KB DRAM, 1.15 MB PSRAM arena & 1545.4 / 1545.5 ms \\
+Raspberry Pi 5 & peak RSS 196.1 MB & 3.2 / 3.3 ms \\
+ESP32-S3-Sense & 506 KB flash, 23 KB DRAM, 1.15 MB arena & 1545.4 / 1545.5 ms \\
 ESP32 throughput & 3.24$\times$ real-time factor & 0.647 windows/s \\
 \bottomrule\end{tabular}\end{table*}
-
-The ESP32 latency of 1545.4~ms corresponds to
-0.647 windows/s (a
-3.24$\times$ real-time factor for non-overlapping 5-second
-windows), not 3.24 windows/s. It covers model inference
-only on three precomputed quantized log-mel windows; on-device I2S capture and
-log-mel computation and current/energy measurement are not included and remain
-future work. The tensor arena of
-1.15~MB is allocated in PSRAM because the
-first convolution alone produces a 961,536-byte int8 activation map.
-
-\subsection{Transfer baseline check}
-\begin{table*}[t]\centering\caption{Frozen-embedding transfer to Zenodo 10433023 with random and hand-crafted baselines; bootstrap 95\% CI.}\label{tab:transfer}
-\begin{tabular}{llrrrr}\toprule Split & Embedding & AUC & Balanced acc. & AUC 95\% CI \\ \midrule
-heldout\_week5 & trained\_embedding & 0.5389 & 0.4833 & [0.4347, 0.6430] \\
-heldout\_week5 & random\_init\_embedding & 0.5000 & 0.5000 & [0.5000, 0.5000] \\
+\begin{table*}[t]\centering\caption{Frozen int8-model embedding transfer to Zenodo 10433023 with random-projection and hand-crafted baselines; bootstrap 95\% CI.}\label{tab:transfer}
+\begin{tabular}{llrrrr}\toprule Split & Features & AUC & BAL & AUC 95\% CI \\ \midrule
+heldout\_week5 & trained\_int8\_embedding & 0.3897 & 0.4833 & [0.2829, 0.4878] \\
+heldout\_week5 & random\_projection & 0.5406 & 0.5250 & [0.4353, 0.6421] \\
 heldout\_week5 & logmel\_mean\_std & 0.5442 & 0.5000 & [0.4394, 0.6509] \\
-heldout\_Trt2 & trained\_embedding & 0.6305 & 0.5890 & [0.5892, 0.6713] \\
-heldout\_Trt2 & random\_init\_embedding & 0.5000 & 0.5000 & [0.5000, 0.5000] \\
+heldout\_Trt2 & trained\_int8\_embedding & 0.6719 & 0.6330 & [0.6290, 0.7075] \\
+heldout\_Trt2 & random\_projection & 0.6232 & 0.5888 & [0.5763, 0.6634] \\
 heldout\_Trt2 & logmel\_mean\_std & 0.5934 & 0.5623 & [0.5483, 0.6344] \\
-heldout\_Trt1 & trained\_embedding & 0.6346 & 0.6081 & [0.5508, 0.7257] \\
-heldout\_Trt1 & random\_init\_embedding & 0.5000 & 0.5000 & [0.5000, 0.5000] \\
+heldout\_Trt1 & trained\_int8\_embedding & 0.6066 & 0.5546 & [0.5184, 0.6972] \\
+heldout\_Trt1 & random\_projection & 0.6959 & 0.6567 & [0.6163, 0.7832] \\
 heldout\_Trt1 & logmel\_mean\_std & 0.7323 & 0.6905 & [0.6512, 0.8201] \\
 \bottomrule\end{tabular}\end{table*}
-On Zenodo 10433023 (1,224 five-second clips, binary pre/post-stress labels),
-the frozen respiratory head fires zero Sick alarms on both conditions. With
-random-init embeddings at chance (AUC 0.500), the trained embedding reaches AUC
-0.5389 on held-out
-week 5 and 0.6305 on
-held-out Trt2, while simple log-mel mean/std features reach
+The int8 TFLite artifact (95,016 bytes / 92.8~KB, input
+\texttt{int8} $[1,64,313,1]$, scale 0.034536, zero point
+-16) runs in 1545.4~ms per five-second
+window on ESP32-S3-Sense (0.647 windows/s,
+3.24$\times$ real-time factor) and
+3.2~ms on Raspberry Pi 5. The ESP32 figure covers int8 model
+inference on three precomputed quantized log-mel windows; on-device I2S
+frontend and energy measurement are not included. PSRAM is required for the
+1.15~MB tensor arena (first conv activation:
+961,536 bytes).
+
+On Zenodo 10433023 (1,224 clips, binary pre/post-stress labels),
+the frozen respiratory head fires zero Sick alarms on both conditions
+(Table~\ref{tab:transfer}). With a fixed random Gaussian projection of
+z-scored log-mel summary statistics as the chance-level feature baseline,
+trained-int8 embeddings reach AUC
+0.3897 on
+held-out week 5 and
+0.6719 on held-out
+Trt2, compared with log-mel mean/std
 0.5442 and
-0.7323 respectively.
-These baseline-controlled results do not support a claim that the learned
-embedding transfers to laying-hen stress detection; wide bootstrap intervals
-overlap chance on week 5.
+0.5934 respectively; on
+Trt1 the hand-crafted baseline reaches
+0.7323 versus
+0.6066. These
+baseline-controlled results do not support a claim of learned-embedding
+transfer to laying-hen stress detection.
 
 \section{Discussion}
-\textbf{Attributing the optimism.} Grouping suffixed segments from the same
-recording removes essentially none of the clip-level optimism
-(-0.0009 macro-F1), whereas holding out acquisition
-nodes leaves a gap of 0.127 with 95\% CI
-[0.078,
-0.176] and SD
-0.078 across partitions. The dominant leakage source in
-this public dataset is therefore node/session-specific acoustic variation, not
-duplicate segments, and any single-split gap estimate should be reported with
-its node-partition uncertainty. This is consistent in direction with
-SmartEars-Lite's node-disjoint gap of 0.0881 for a much larger RegNetY-400MF
-\cite{juarto2026}. Reported accuracies above 90\% on PVSDEDD
-\cite{itegam2026,andric2026} should not be compared to grouped evaluations
-without reconstructing disjoint recording or node groups.
+\textbf{Attributing the optimism.} Grouping \texttt{-N} segments of the
+same recording yields nearly identical macro-F1 to random splits on this seed
+(0.8059 vs 0.8081), but false alarms still rise
+from 46.4 to
+70.0 per hour across three seeds.
+Holding out nodes produces a macro-F1 gap of 0.129 (NB 95\% CI
+[0.039, 0.219]) with SD
+0.076 across partitions, consistent in direction with
+SmartEars-Lite's 0.0881 gap \cite{juarto2026}. Reported accuracies above
+90\% on PVSDEDD \cite{itegam2026,andric2026} should not be compared to
+grouped evaluations without reconstructing disjoint recording or node groups.
 
-\textbf{Calibration is not robustness.} Under node and date shift, neither
-scalar temperature scaling nor threshold selection recovers Sick recall at low
-false-alarm rates; confidence calibration can improve ECE under date shift
-while ranking is too degraded for any useful operating point. Drift detection,
-periodic held-out-node validation, and selective abstention are more practical
-than a fixed argmax alarm.
+\textbf{Calibration is not robustness.} Threshold calibration is evaluated
+on recording-grouped, date, and node-grouped folds, and cannot recover Sick
+recall at low false-alarm rates under any of them. Drift detection, periodic
+held-out-node validation, and selective abstention are more practical than a
+fixed argmax alarm.
 
-\textbf{Limitations.} SmartEars labels are three-class (Healthy/Sick/None),
-not pathogen-specific; balanced classes and 5-second proxies do not represent
-real farm prevalence. The \texttt{rpi} ID is an acquisition-node proxy, not
-a bird identity. No public battery-cage laying-hen respiratory audio exists;
-field validation and on-device frontend/energy measurement remain necessary
-before farm deployment.
+\textbf{Limitations.} SmartEars labels are three-class, not
+pathogen-specific; balanced classes and five-second clip proxies do not
+represent farm prevalence. The \texttt{rpi} ID is an acquisition-node proxy,
+not a bird identity. ESP32 inference excludes the audio frontend and energy
+measurement, and no public battery-cage laying-hen respiratory audio exists;
+field validation remains necessary before deployment.
 
 \section{Conclusions}
-We presented a validation-selected, leakage-safe evaluation of compact
-log-mel CNNs on SmartEars with repeated node-grouped cross-validation,
-recording-grouped splits, a larger baseline, baseline-controlled transfer, and
-real ESP32-S3-Sense and Raspberry Pi 5 measurements. Recording-level grouping
-does not explain the optimism of random clip-level splits, while node-level
-evaluation yields a 0.127 macro-F1 gap
-(95\% CI [0.078,
-0.176]) with wide node variability.
-Alarm calibration cannot rescue ranking under node or date shift, and the
-int8 TFLite model runs in 1545.4~ms per window on ESP32-S3-Sense
-using a PSRAM-backed arena. Split granularity, node variability, and drift
-monitoring---not model size alone---govern deployable reliability.
+We presented a validation-selected, leakage-safe evaluation of a 65,667-
+parameter int8-QAT poultry respiratory audio model on SmartEars with repeated
+node-grouped cross-validation, recording-grouped splits, class- and
+size-matched chronological protocols, a larger baseline, baseline-controlled
+transfer, and measured ESP32-S3-Sense and Raspberry Pi 5 latency. Segment
+grouping alone leaves operational false alarms elevated, while node-level
+evaluation yields a 0.129 macro-F1 gap (NB 95\% CI
+[0.039, 0.219]). Calibration cannot
+rescue ranking under node or date shift, and the same int8 model runs in
+1545.4~ms per window on ESP32-S3-Sense. Split granularity, node
+variability, and drift monitoring---not model size alone---govern deployable
+reliability.
 
 \begin{acknowledgements}
 This research received no external funding. The author used generative AI
@@ -438,8 +435,8 @@ organization; all experiments, measurements, and claims were verified by the
 author, who takes full responsibility for the content.
 
 Data and code availability: the SmartEars dataset is available from its
-original repository \cite{huang2025data}. The canonical results file,
-split manifests, training and export code, calibration scripts, ESP32-S3-Sense
+original repository \cite{huang2025}. The canonical results file, split
+manifests, training and export code, calibration scripts, ESP32-S3-Sense
 firmware, and released model artifacts are archived at
 \url{https://github.com/jaweed3/pikachu} and Zenodo
 \cite{mumtaz2026zenodo}.
