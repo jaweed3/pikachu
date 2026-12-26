@@ -4,7 +4,7 @@ Prepared 2026-12-26 against the official Guide for Authors 2024 and LaTeX templa
 
 - `main.pdf`: review version for OJS Step 2. 6 pages, within the recommended 6-15.
 - `../acta-submission-source.zip`: canonical source files for OJS Step 4 (main.tex, refs.bib, actapoly.cls, actapoly.bst, 4 figs/), regenerated 2026-12-26 from canonical/results.json.
-- Abstract: 182 words (limit 200), no citations.
+- Abstract: 183 words (limit 200), no citations.
 - Keywords: 6 phrases (allowed 3-8).
 - Sections: Introduction (with Related work), Materials and methods, Results, Discussion, Conclusions, Acknowledgements, References.
 - References: actapoly style, numbered in citation order, DOI included where available. Author lists completed from Crossref records on 2026-12-26.

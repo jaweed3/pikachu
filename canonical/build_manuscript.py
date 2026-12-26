@@ -42,6 +42,8 @@ def extract_table(text: str, label: str) -> str:
 rand = sp["random_clip"]["test"]
 rec = sp["recording_grouped"]["test"]
 date = sp["date_grouped"]["test"]
+date_bal = sp["date_balanced"]["test"]
+date_size = sp["date_size_balanced"]["test"]
 big_rand = bb["protocol"]["random_clip"]["test"]
 big_rec = bb["protocol"]["recording_grouped"]["test"]
 big_date = bb["protocol"]["date_grouped"]["test"]
@@ -64,14 +66,15 @@ segment-level grouping is not the main inflation source. Repeated node-grouped
 five-fold cross-validation (10 partitions) instead yields {f3(node['macro_f1']['mean'])} $\\pm$
 {f3(node['macro_f1']['sd'])} macro-F1, a gap of {f3(gaps['random_minus_node_kfold_mean'])}
 (95\\% CI [{f3(gaps['random_minus_node_kfold_ci95'][0])}, {f3(gaps['random_minus_node_kfold_ci95'][1])}])
-with wide node-level dispersion. Chronological date-disjoint evaluation drops to
-{f4(date['macro_f1'])} macro-F1 under pronounced class-prior shift. A larger
-251,139-parameter baseline gains only 0.02--0.03 macro-F1 on clip-level splits.
-A calibrated 92.8~KB int8 TFLite variant runs in {f1(esp['mean_ms'])}~ms per
-five-second window on ESP32-S3-Sense ({dep['raspberry_pi5']['mean_ms']:.2f}~ms
-on Raspberry Pi 5), while alarm calibration cannot recover Sick recall under
-node or date shift. Split granularity, node variability and drift---not model
-size alone---govern deployable reliability."""
+with wide node-level dispersion. Raw chronological date-disjoint evaluation
+drops to {f4(date['macro_f1'])} macro-F1; matching class priors and training
+size within strict day blocks recovers {f4(date_bal['macro_f1'])} and
+{f4(date_size['macro_f1'])}, isolating a residual temporal gap. A 251,139-
+parameter baseline gains only 0.02--0.03 macro-F1 on clip-level splits. A
+92.8~KB int8 TFLite variant runs in {f1(esp['mean_ms'])}~ms per five-second
+window on ESP32-S3-Sense ({dep['raspberry_pi5']['mean_ms']:.2f}~ms on
+Raspberry Pi 5), while alarm calibration cannot recover Sick recall under
+shift."""
 
 body = f"""\\documentclass[eprint]{{actapoly}}
 
@@ -154,6 +157,15 @@ Four protocols are evaluated on the same feature tensor:
   partitions.
 \\item \\textbf{{Date-grouped:}} chronological day blocks (train/val/test),
   reported together with per-split class counts because class priors differ.
+  Two additionally matched chronological protocols use strict day ordering with
+  balanced class priors: \\texttt{{date\\_balanced}}
+  ({R['date_matched_splits']['date_balanced']['train']['n']}/
+  {R['date_matched_splits']['date_balanced']['val']['n']}/
+  {R['date_matched_splits']['date_balanced']['test']['n']} clips) and
+  \\texttt{{date\\_size\\_balanced}}, which also matches the 4,200-clip
+  training size ({R['date_matched_splits']['date_size_balanced']['train']['n']}/
+  {R['date_matched_splits']['date_size_balanced']['val']['n']}/
+  {R['date_matched_splits']['date_size_balanced']['test']['n']}).
 \\end{{enumerate}}
 WAVs are resampled to 16~kHz and converted to 64-bin log-mel spectrograms
 (1,024-point FFT, 256-sample hop, 50--8,000~Hz, per-clip z-normalisation;
@@ -229,15 +241,21 @@ than the 96.03\\% accuracy reported by the original SmartEars study
 \\cite{{huang2025}}, which used a larger RegNet with a different protocol and
 non-grouped test data.
 
-Date-disjoint evaluation yields {f4(date['macro_f1'])} macro-F1 for the
-selected model and {f4(big_date['macro_f1'])} for the large baseline. This
-protocol is confounded: training uses {R['splits']['date_grouped']['train']['n']}
-clips while the test split has a strongly skewed class distribution
+The raw date-disjoint protocol yields {f4(date['macro_f1'])} macro-F1 for the
+selected model and {f4(big_date['macro_f1'])} for the large baseline. It is
+confounded: training uses {R['splits']['date_grouped']['train']['n']} clips,
+while the latest-day test split has a skewed class distribution
 (Healthy {R['splits']['date_grouped']['test']['counts']['healthy']}, Sick
 {R['splits']['date_grouped']['test']['counts']['sick']}, None
-{R['splits']['date_grouped']['test']['counts']['none']}). It should be read as
-evidence of combined temporal and class-prior shift, not as an isolated
-temporal-drift estimate.
+{R['splits']['date_grouped']['test']['counts']['none']}). Matching class priors
+within strict day blocks raises macro-F1 to {f4(date_bal['macro_f1'])}
+(selected) / {f4(bb['protocol']['date_balanced']['test']['macro_f1'])} (large),
+and also matching the 4,200-clip training size gives
+{f4(date_size['macro_f1'])} / {f4(bb['protocol']['date_size_balanced']['test']['macro_f1'])}.
+Thus roughly 0.15--0.21 of the raw date collapse is attributable to class-prior
+and training-size differences, while a residual temporal gap of
+{f3(rand['macro_f1'] - date_size['macro_f1'])} macro-F1 remains after both
+confounds are removed.
 
 \\begin{{figure}}[t]
 \\centering

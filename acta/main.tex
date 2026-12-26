@@ -29,14 +29,15 @@ segment-level grouping is not the main inflation source. Repeated node-grouped
 five-fold cross-validation (10 partitions) instead yields 0.683 $\pm$
 0.078 macro-F1, a gap of 0.127
 (95\% CI [0.078, 0.176])
-with wide node-level dispersion. Chronological date-disjoint evaluation drops to
-0.3222 macro-F1 under pronounced class-prior shift. A larger
-251,139-parameter baseline gains only 0.02--0.03 macro-F1 on clip-level splits.
-A calibrated 92.8~KB int8 TFLite variant runs in 1545.4~ms per
-five-second window on ESP32-S3-Sense (3.24~ms
-on Raspberry Pi 5), while alarm calibration cannot recover Sick recall under
-node or date shift. Split granularity, node variability and drift---not model
-size alone---govern deployable reliability.
+with wide node-level dispersion. Raw chronological date-disjoint evaluation
+drops to 0.3222 macro-F1; matching class priors and training
+size within strict day blocks recovers 0.4690 and
+0.5354, isolating a residual temporal gap. A 251,139-
+parameter baseline gains only 0.02--0.03 macro-F1 on clip-level splits. A
+92.8~KB int8 TFLite variant runs in 1545.4~ms per five-second
+window on ESP32-S3-Sense (3.24~ms on
+Raspberry Pi 5), while alarm calibration cannot recover Sick recall under
+shift.
 \end{abstract}
 
 \keywords{TinyML, poultry respiratory audio, leakage-safe evaluation, grouped cross-validation, calibration, ESP32-S3}
@@ -99,6 +100,15 @@ Four protocols are evaluated on the same feature tensor:
   partitions.
 \item \textbf{Date-grouped:} chronological day blocks (train/val/test),
   reported together with per-split class counts because class priors differ.
+  Two additionally matched chronological protocols use strict day ordering with
+  balanced class priors: \texttt{date\_balanced}
+  (2700/
+  900/
+  900 clips) and
+  \texttt{date\_size\_balanced}, which also matches the 4,200-clip
+  training size (4200/
+  213/
+  900).
 \end{enumerate}
 WAVs are resampled to 16~kHz and converted to 64-bin log-mel spectrograms
 (1,024-point FFT, 256-sample hop, 50--8,000~Hz, per-clip z-normalisation;
@@ -169,16 +179,28 @@ date\_grouped & train & 1813 & 1709 & 1638 \\
 date\_grouped & val & 138 & 156 & 93 \\
 date\_grouped & test & 49 & 135 & 269 \\
 \midrule
+date\_balanced & train & 900 & 900 & 900 \\
+date\_balanced & val & 300 & 300 & 300 \\
+date\_balanced & test & 300 & 300 & 300 \\
+\midrule
+date\_size\_balanced & train & 1400 & 1400 & 1400 \\
+date\_size\_balanced & val & 71 & 71 & 71 \\
+date\_size\_balanced & test & 300 & 300 & 300 \\
+\midrule
 \bottomrule\end{tabular}\end{table*}
 \begin{table*}[t]\centering\caption{Frozen selected model and large baseline across protocols (single seed 42; node k-fold = mean over 10 partitions).}\label{tab:protocols}
 \begin{tabular}{llrrrr}\toprule Model & Protocol & Macro-F1 & Sick recall & Sick AUC & FA/h \\ \midrule
 \texttt{width48\_float} & random clip & 0.8101 & 0.8100 & 0.9575 & 34.8 \\
 \texttt{width48\_float} & recording-grouped & 0.8110 & 0.8433 & 0.9407 & 74.4 \\
 \texttt{width48\_float} & node 10-partition mean & 0.6831 & 0.8091 & 0.8723 & 150.0 \\
-\texttt{width48\_float} & date-grouped & 0.3222 & 0.1778 & 0.7059 & 49.8 \\
+\texttt{width48\_float} & date-grouped (raw) & 0.3222 & 0.1778 & 0.7059 & 49.8 \\
+\texttt{width48\_float} & date-balanced (priors) & 0.4690 & 0.3833 & 0.6311 & 142.8 \\
+\texttt{width48\_float} & date size+priors matched & 0.5354 & 0.3900 & 0.6832 & 124.8 \\
 width96 float & random clip & 0.8325 & 0.8667 & 0.9664 & 45.6 \\
 width96 float & recording-grouped & 0.8413 & 0.8633 & 0.9547 & 45.6 \\
-width96 float & date-grouped & 0.5537 & 0.4815 & 0.8061 & 72.5 \\
+width96 float & date-grouped (raw) & 0.5537 & 0.4815 & 0.8061 & 72.5 \\
+width96 float & date-balanced (priors) & 0.4956 & 0.4733 & 0.6627 & 196.8 \\
+width96 float & date size+priors matched & 0.5391 & 0.5767 & 0.7181 & 218.4 \\
 \bottomrule\end{tabular}\end{table*}
 
 Random clip-level and recording-grouped macro-F1 differ by only
@@ -211,15 +233,21 @@ than the 96.03\% accuracy reported by the original SmartEars study
 \cite{huang2025}, which used a larger RegNet with a different protocol and
 non-grouped test data.
 
-Date-disjoint evaluation yields 0.3222 macro-F1 for the
-selected model and 0.5537 for the large baseline. This
-protocol is confounded: training uses 5160
-clips while the test split has a strongly skewed class distribution
+The raw date-disjoint protocol yields 0.3222 macro-F1 for the
+selected model and 0.5537 for the large baseline. It is
+confounded: training uses 5160 clips,
+while the latest-day test split has a skewed class distribution
 (Healthy 49, Sick
 135, None
-269). It should be read as
-evidence of combined temporal and class-prior shift, not as an isolated
-temporal-drift estimate.
+269). Matching class priors
+within strict day blocks raises macro-F1 to 0.4690
+(selected) / 0.4956 (large),
+and also matching the 4,200-clip training size gives
+0.5354 / 0.5391.
+Thus roughly 0.15--0.21 of the raw date collapse is attributable to class-prior
+and training-size differences, while a residual temporal gap of
+0.275 macro-F1 remains after both
+confounds are removed.
 
 \begin{figure}[t]
 \centering

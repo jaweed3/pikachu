@@ -57,7 +57,7 @@ def build_tables() -> None:
     add("% === Table: split distributions ===")
     add("\\begin{table*}[t]\\centering\\caption{Clip counts and class balance per split (auto-generated).}\\label{tab:splits}")
     add("\\begin{tabular}{llrrr}\\toprule Split & Part & Healthy & Sick & None \\\\ \\midrule")
-    for name, sp in R["splits"].items():
+    for name, sp in list(R["splits"].items()) + list(R.get("date_matched_splits", {}).items()):
         for part in ("train", "val", "test"):
             c = sp[part]["counts"]
             add(f"{name.replace('_', '\\_')} & {part} & {c['healthy']} & {c['sick']} & {c['none']} \\\\")
@@ -76,10 +76,14 @@ def build_tables() -> None:
         ("\\texttt{" + sel["chosen"].replace("_", "\\_") + "}", "random clip", sp["random_clip"]["test"]),
         ("\\texttt{" + sel["chosen"].replace("_", "\\_") + "}", "recording-grouped", sp["recording_grouped"]["test"]),
         ("\\texttt{" + sel["chosen"].replace("_", "\\_") + "}", "node 10-partition mean", node["macro_f1"]["mean"], node["sick_recall"]["mean"], node["sick_auc"]["mean"], node["false_alarms_per_hour_proxy"]["mean"]),
-        ("\\texttt{" + sel["chosen"].replace("_", "\\_") + "}", "date-grouped", sp["date_grouped"]["test"]),
+        ("\\texttt{" + sel["chosen"].replace("_", "\\_") + "}", "date-grouped (raw)", sp["date_grouped"]["test"]),
+        ("\\texttt{" + sel["chosen"].replace("_", "\\_") + "}", "date-balanced (priors)", sp["date_balanced"]["test"]),
+        ("\\texttt{" + sel["chosen"].replace("_", "\\_") + "}", "date size+priors matched", sp["date_size_balanced"]["test"]),
         ("width96 float", "random clip", bb["random_clip"]["test"]),
         ("width96 float", "recording-grouped", bb["recording_grouped"]["test"]),
-        ("width96 float", "date-grouped", bb["date_grouped"]["test"]),
+        ("width96 float", "date-grouped (raw)", bb["date_grouped"]["test"]),
+        ("width96 float", "date-balanced (priors)", bb["date_balanced"]["test"]),
+        ("width96 float", "date size+priors matched", bb["date_size_balanced"]["test"]),
     ]
     for item in rows:
         if len(item) == 3:
@@ -159,16 +163,22 @@ def build_figures() -> None:
     # Fig 1: protocol comparison, zero-based, error bars from node k-fold SD
     fig, axes = plt.subplots(1, 3, figsize=(WIDE, 2.3))
     specs = [
-        ("Macro-F1", [sp["random_clip"]["test"]["macro_f1"], sp["recording_grouped"]["test"]["macro_f1"], node["macro_f1"]["mean"], sp["date_grouped"]["test"]["macro_f1"]], [0, 0, node["macro_f1"]["sd"], 0]),
-        ("Sick-class recall", [sp["random_clip"]["test"]["sick_recall"], sp["recording_grouped"]["test"]["sick_recall"], node["sick_recall"]["mean"], sp["date_grouped"]["test"]["sick_recall"]], [0, 0, node["sick_recall"]["sd"], 0]),
-        ("False alarms / hour", [sp["random_clip"]["test"]["false_alarms_per_hour_proxy"], sp["recording_grouped"]["test"]["false_alarms_per_hour_proxy"], node["false_alarms_per_hour_proxy"]["mean"], sp["date_grouped"]["test"]["false_alarms_per_hour_proxy"]], [0, 0, node["false_alarms_per_hour_proxy"]["sd"], 0]),
+        ("Macro-F1", ["macro_f1"], False),
+        ("Sick-class recall", ["sick_recall"], False),
+        ("False alarms / hour", ["false_alarms_per_hour_proxy"], True),
     ]
-    labels = ["Random\nclip", "Recording\ngrouped", "Node\nk-fold", "Date\ngrouped"]
-    colors = [PALETTE["blue"], PALETTE["orange"], PALETTE["green"], PALETTE["red"]]
-    for ax, (ylabel, vals, errs) in zip(axes, specs):
-        bars = ax.bar(np.arange(4), vals, yerr=errs, capsize=2.5, ecolor=PALETTE["black"], error_kw={"linewidth": 0.8}, color=colors, width=0.6)
-        ax.set_xticks(np.arange(4))
-        ax.set_xticklabels(labels, fontsize=6.8)
+    sources = [
+        sp["random_clip"]["test"], sp["recording_grouped"]["test"], node,
+        sp["date_grouped"]["test"], sp["date_balanced"]["test"], sp["date_size_balanced"]["test"],
+    ]
+    labels = ["Random\nclip", "Recording\ngrouped", "Node\nk-fold", "Date\nraw", "Date\nbalanced", "Date\nsize+priors"]
+    colors = [PALETTE["blue"], PALETTE["orange"], PALETTE["green"], PALETTE["red"], PALETTE["purple"], PALETTE["cyan"]]
+    for ax, (ylabel, (key, _), _) in zip(axes, specs):
+        vals = [s[key]["mean"] if isinstance(s[key], dict) else s[key] for s in sources]
+        errs = [s[key]["sd"] if isinstance(s[key], dict) else 0.0 for s in sources]
+        bars = ax.bar(np.arange(6), vals, yerr=errs, capsize=2.5, ecolor=PALETTE["black"], error_kw={"linewidth": 0.8}, color=colors, width=0.6)
+        ax.set_xticks(np.arange(6))
+        ax.set_xticklabels(labels, fontsize=6.0)
         ax.set_ylabel(ylabel, fontsize=8)
         ax.set_ylim(0, max(np.array(vals) + np.array(errs)) * 1.25)
         ax.spines[["top", "right"]].set_visible(False)
