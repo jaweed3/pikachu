@@ -132,32 +132,27 @@ def ensure_features(root: Path | None = None, workers: int = 8, progress_cb=None
     date_path = root / "dates.npy"
     names_path = root / "names.json"
     info = {"n": n, "cached": False}
+    # Always derive labels/groups/dates from the authoritative manifest (v2), never
+    # from stale cached .npy files created under an older parser.
+    labels = np.array([m["label_id"] for m in manifest], dtype=np.int64)
+    nodes = np.array([m["node"] for m in manifest], dtype=object)
+    dates = np.array([m["date"] for m in manifest], dtype=object)
+    names = [m["filename"] for m in manifest]
+    names_ok = names_path.exists() and json.loads(names_path.read_text()) == names
+    if not names_ok or not all(p.exists() for p in (label_path, node_path, date_path)):
+        np.save(label_path, labels, allow_pickle=False)
+        np.save(node_path, nodes, allow_pickle=True)
+        np.save(date_path, dates, allow_pickle=True)
+        names_path.write_text(json.dumps(names))
 
-    if (
-        feat_path.exists()
-        and label_path.exists()
-        and node_path.exists()
-        and date_path.exists()
-        and names_path.exists()
-    ):
+    if feat_path.exists():
         try:
             mm = np.load(feat_path, mmap_mode="r", allow_pickle=False)
             if mm.shape == (n, N_MELS, N_FRAMES):
-                labels = np.load(label_path, allow_pickle=False)
-                nodes = np.load(node_path, allow_pickle=True)
-                dates = np.load(date_path, allow_pickle=True)
                 info["cached"] = True
                 return mm, labels, nodes, dates, info
         except Exception:
             pass
-
-    labels = np.array([m["label_id"] for m in manifest], dtype=np.int64)
-    nodes = np.array([m["node"] for m in manifest], dtype=object)
-    dates = np.array([m["date"] for m in manifest], dtype=object)
-    np.save(label_path, labels, allow_pickle=False)
-    np.save(node_path, nodes, allow_pickle=True)
-    np.save(date_path, dates, allow_pickle=True)
-    names_path.write_text(json.dumps([m["filename"] for m in manifest]))
 
     t0 = time.time()
     out_path = str(feat_path)
