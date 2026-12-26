@@ -24,8 +24,8 @@ uv run python scripts/download_smartears.py   # dataset + manifest_v2.json
 uv run python train.py        # three split protocols, seeds 42/43/44
 ```
 
-Outputs (checkpoints, splits, metrics) land in `outputs/`, which is not
-committed. Then, with the export extra:
+Fresh outputs land in `outputs/` (not committed); the exact artifacts behind
+the paper are in `releases/` (checkpoints, int8 model, results, manifest). Then, with the export extra:
 
 ```bash
 uv sync --extra export
@@ -49,6 +49,7 @@ PlatformIO and flash an ESP32-S3-Sense; the int8 model is embedded in
 - `export_tflite.py`, `calibrate.py`, `pi_benchmark.py`, `transfer_b.py`
 - `firmware/esp32_bench/` ESP32-S3-Sense benchmark (PlatformIO)
 - `figs/` figures and generation scripts
+- `releases/` paper artifacts with checksums, see `releases/README.md`
 - `notes/` research and venue notes
 
 ## Citation
